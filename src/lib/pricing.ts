@@ -1,4 +1,4 @@
-import { fixedPrice, settings } from "./settings";
+import { DEFAULT_PRICING, type PricingConfig } from "./pricingConfig";
 
 export type Line = { label: string; cents: number | null; note?: string };
 export type Estimate = {
@@ -16,20 +16,20 @@ export function billableHours(hours: number, minimumHours: number, incrementMinu
   return Math.ceil(h / step - 1e-9) * step;
 }
 
-export function depositFor(totalCents: number, percent = settings.depositPercent): number {
+export function depositFor(totalCents: number, percent = DEFAULT_PRICING.depositPercent): number {
   return Math.round((totalCents * percent) / 100);
 }
 
-function finish(lines: Line[]): Estimate {
+function finish(lines: Line[], depositPercent = DEFAULT_PRICING.depositPercent): Estimate {
   const needsQuote = lines.some((l) => l.cents == null);
   const totalCents = needsQuote ? null : lines.reduce((s, l) => s + (l.cents ?? 0), 0);
-  const depositCents = totalCents == null ? null : depositFor(totalCents);
+  const depositCents = totalCents == null ? null : depositFor(totalCents, depositPercent);
   const balanceCents = totalCents == null || depositCents == null ? null : totalCents - depositCents;
   return { lines, totalCents, depositCents, balanceCents, needsQuote };
 }
 
-export function helperEstimate(input: { helpers: number; hours: number; packing: boolean }): Estimate {
-  const cfg = settings.helpers;
+export function helperEstimate(input: { helpers: number; hours: number; packing: boolean }, pc: PricingConfig = DEFAULT_PRICING): Estimate {
+  const cfg = pc.helpers;
   const hours = billableHours(input.hours, cfg.minimumHours, cfg.incrementMinutes);
   const rate = cfg.perHelperCentsPerHour;
   const cents = rate == null ? null : Math.round(rate * input.helpers * hours);
@@ -38,7 +38,7 @@ export function helperEstimate(input: { helpers: number; hours: number; packing:
       label: `${input.helpers} helper${input.helpers === 1 ? "" : "s"} × ${hours} h${input.packing ? " (incl. packing)" : ""}`,
       cents,
     },
-  ]);
+  ], pc.depositPercent);
 }
 
 export type HourlyInput = {
@@ -51,10 +51,10 @@ export type HourlyInput = {
   supplies: boolean;
 };
 
-export function hourlyEstimate(input: HourlyInput): Estimate {
-  const cfg = settings.hourly;
+export function hourlyEstimate(input: HourlyInput, pc: PricingConfig = DEFAULT_PRICING): Estimate {
+  const cfg = pc.hourly;
   const hours = billableHours(input.hours, cfg.minimumHours, cfg.incrementMinutes);
-  const rate = cfg.rates[input.tier][input.movers];
+  const rate = cfg.rates[input.tier]?.[String(input.movers)] ?? null;
   const lines: Line[] = [
     {
       label: `Truck and ${input.movers} mover${input.movers === 1 ? "" : "s"} × ${hours} h (estimate)`,
@@ -70,7 +70,7 @@ export function hourlyEstimate(input: HourlyInput): Estimate {
     });
   }
   if (input.supplies) lines.push({ label: "Packing supplies", cents: cfg.suppliesCents });
-  return finish(lines);
+  return finish(lines, pc.depositPercent);
 }
 
 
@@ -80,8 +80,8 @@ export type FixedInput = { volumeM3: number; stops: number; accessFlags: number;
  * Provisional fixed price: time-based cost of crew + truck. Travel is counted once
  * (yard legs + legs between stops), handling once (by volume). Office reviews every quote.
  */
-export function fixedEstimate(i: FixedInput): Estimate & { hours: number; breakdown: string[] } {
-  const f = fixedPrice;
+export function fixedEstimate(i: FixedInput, pc: PricingConfig = DEFAULT_PRICING): Estimate & { hours: number; breakdown: string[] } {
+  const f = pc.fixed;
   const legs = Math.max(i.stops - 1, 1);
   const travelMin = f.yardMinutes + legs * f.minutesPerLeg;
   const handlingMin = i.volumeM3 * f.handlingHoursPerM3 * 60;
@@ -94,11 +94,11 @@ export function fixedEstimate(i: FixedInput): Estimate & { hours: number; breakd
     ...(extraMin ? [`Access and heavy items: about ${fmt(extraMin)}`] : []),
   ];
   const lines: Line[] = [{ label: `Truck and 2 movers, about ${hours} h`, cents: Math.round(f.crewRateCentsPerHour * hours) }];
-  return { ...finishLines(lines), hours, breakdown };
+  return { ...finishLines(lines, pc.depositPercent), hours, breakdown };
 }
 
-function finishLines(lines: Line[]): Estimate {
+function finishLines(lines: Line[], depositPercent: number): Estimate {
   const totalCents = lines.reduce((s, l) => s + (l.cents ?? 0), 0);
-  const depositCents = depositFor(totalCents);
+  const depositCents = depositFor(totalCents, depositPercent);
   return { lines, totalCents, depositCents, balanceCents: totalCents - depositCents, needsQuote: false };
 }

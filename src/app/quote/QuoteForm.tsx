@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import { fixedEstimate } from "@/lib/pricing";
-import { fixedPrice, formatNZD, settings } from "@/lib/settings";
+import { formatNZD } from "@/lib/settings";
+import { usePricing } from "@/components/PricingProvider";
 import { formatNZDate, todayNZ } from "@/lib/dates";
 import { catalog, customM3, itemCount, rooms, totalVolume, type CustomItem } from "@/lib/inventory";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -64,14 +65,15 @@ export function QuoteForm() {
   const accessFlags = s.stops.reduce((n, st) => n + stopFlags(st).length, 0);
   const heavyItems = catalog.filter((c) => c.heavy).reduce((n, c) => n + (s.qty[c.id] ?? 0), 0);
   const customUnknown = s.custom.some((c) => customM3(c) == null);
-  const est = fixedEstimate({ volumeM3: volume, stops: s.stops.length, accessFlags, heavyItems, customUnknown });
+  const pc = usePricing();
+  const est = fixedEstimate({ volumeM3: volume, stops: s.stops.length, accessFlags, heavyItems, customUnknown }, pc);
   const sameDay = s.when.date !== "" && s.when.date === todayNZ();
   const reviewReasons = [
     "Every fixed price is checked by our team before it's confirmed",
     ...(customUnknown ? ["Some custom items are missing measurements"] : []),
     ...(heavyItems ? ["Heavy or special items"] : []),
     ...(accessFlags ? ["Stairs, long walks or tricky truck access"] : []),
-    ...(sameDay && fixedPrice.sameDayNeedsReview ? ["Same-day move"] : []),
+    ...(sameDay && pc.fixed.sameDayNeedsReview ? ["Same-day move"] : []),
   ];
 
   const filtered = useMemo(() => {
@@ -143,7 +145,7 @@ export function QuoteForm() {
             <div key={l.label} className="flex justify-between gap-3"><dt className="text-neutral-700">{l.label}</dt><dd className="font-semibold">{formatNZD(l.cents)}</dd></div>
           ))}
           <ul className="list-disc pl-4 text-xs text-neutral-600">{est.breakdown.map((b) => <li key={b}>{b}</li>)}</ul>
-          <div className="flex justify-between border-t pt-1"><dt>Deposit after approval ({settings.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(est.depositCents)}</dd></div>
+          <div className="flex justify-between border-t pt-1"><dt>Deposit after approval ({pc.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(est.depositCents)}</dd></div>
           <div className="flex justify-between"><dt>Balance</dt><dd className="font-semibold">{formatNZD(est.balanceCents)}</dd></div>
         </dl>
       )}
@@ -151,7 +153,7 @@ export function QuoteForm() {
         <li className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>Truck and movers included</li>
         <li className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>No deposit until we confirm your price</li>
       </ul>
-      <p className="mt-3 text-xs text-neutral-500">Example prices for preview only. {settings.gstNote}. Valid {fixedPrice.quoteValidDays} days once confirmed.</p>
+      <p className="mt-3 text-xs text-neutral-500">Example prices for preview only. {pc.gstNote}. Valid {pc.fixed.quoteValidDays} days once confirmed.</p>
     </aside>
   );
 

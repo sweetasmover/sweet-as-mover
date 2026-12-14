@@ -1,10 +1,12 @@
 "use client";
 import type { Estimate } from "@/lib/pricing";
-import { formatNZD, settings } from "@/lib/settings";
+import { formatNZD } from "@/lib/settings";
+import { usePricing } from "./../PricingProvider";
 
 export function PriceSummary({ title, estimate, ready, children, inclusions }: {
   title: string; estimate: Estimate; ready: boolean; children?: React.ReactNode; inclusions?: string[];
 }) {
+  const pc = usePricing();
   const total = ready ? estimate.totalCents : null;
   return (
     <aside aria-label="Price summary" className="rounded-2xl border-2 border-brand-blue bg-white p-5 shadow-sm">
@@ -26,7 +28,7 @@ export function PriceSummary({ title, estimate, ready, children, inclusions }: {
           {estimate.totalCents != null && (
             <>
               <div className="flex justify-between gap-4 border-t pt-2">
-                <dt>Deposit ({settings.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(estimate.depositCents)}</dd>
+                <dt>Deposit ({pc.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(estimate.depositCents)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt>Estimated balance</dt><dd className="font-semibold">{formatNZD(estimate.balanceCents)}</dd>
@@ -40,7 +42,7 @@ export function PriceSummary({ title, estimate, ready, children, inclusions }: {
           {inclusions.map((i) => <li key={i} className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>{i}</li>)}
         </ul>
       )}
-      <p className="mt-4 text-xs text-neutral-500">Example prices for preview only. {settings.gstNote}.</p>
+      <p className="mt-4 text-xs text-neutral-500">Example prices for preview only. {pc.gstNote}.</p>
       {children}
     </aside>
   );

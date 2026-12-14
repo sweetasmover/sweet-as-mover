@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { hourlyEstimate, type HourlyInput } from "@/lib/pricing";
-import { formatNZD, settings } from "@/lib/settings";
+import { formatNZD } from "@/lib/settings";
+import { usePricing } from "@/components/PricingProvider";
+import { DEFAULT_PRICING } from "@/lib/pricingConfig";
 import { formatNZDate } from "@/lib/dates";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { Choice, Counter, HoursPicker, Section, TextField, Toggle } from "@/components/form/Fields";
@@ -23,9 +25,8 @@ type State = HourlyInput & {
   termsAccepted: boolean;
 };
 
-const cfg = settings.hourly;
 const initial: State = {
-  tier: "standard", movers: 2, bedrooms: 2, hours: cfg.suggestedHoursByBedrooms[2], hoursTouched: false,
+  tier: "standard", movers: 2, bedrooms: 2, hours: DEFAULT_PRICING.hourly.suggestedHoursByBedrooms["2"], hoursTouched: false,
   packing: false, packers: 1, packingHours: 2, supplies: false,
   stops: [newStop("pickup"), newStop("dropoff")], when: emptyWhen, contact: emptyContact, highValue: "", termsAccepted: false,
 };
@@ -57,9 +58,11 @@ export function HourlyForm() {
       setPending(false);
     }
   }
-  const est = hourlyEstimate(s);
+  const pc = usePricing();
+  const cfg = pc.hourly;
+  const est = hourlyEstimate(s, pc);
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
-  const rateFor = (tier: State["tier"]) => cfg.rates[tier][s.movers];
+  const rateFor = (tier: State["tier"]) => cfg.rates[tier]?.[String(s.movers)] ?? null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -154,7 +157,7 @@ export function HourlyForm() {
           ) : (
             <>
               <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
-              <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({settings.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
+              <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({pc.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
             </>
           )}
           {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}

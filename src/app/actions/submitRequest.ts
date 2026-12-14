@@ -3,7 +3,7 @@ import { requestSchema } from "@/lib/booking/schema";
 import { fixedEstimate, helperEstimate, hourlyEstimate } from "@/lib/pricing";
 import { catalog, customM3, totalVolume } from "@/lib/inventory";
 import { stopFlags } from "@/lib/booking/stops";
-import { fixedPrice, settings } from "@/lib/settings";
+import { getPricing } from "@/lib/getPricing";
 import { todayNZ } from "@/lib/dates";
 import { LIVE_BOOKINGS } from "@/lib/supabase/env";
 import { adminClient, hasServiceKey } from "@/lib/supabase/admin";
@@ -21,12 +21,13 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
   const r = parsed.data;
   if (r.when.date < todayNZ()) return { ok: false, error: "Please choose today or a future date." };
 
+  const pc = await getPricing();
   const isTest = !LIVE_BOOKINGS;
   const sameDay = r.when.date === todayNZ();
   let payload: Record<string, unknown>;
 
   if (r.service === "helpers") {
-    const est = helperEstimate(r);
+    const est = helperEstimate(r, pc);
     payload = {
       refPrefix: "H", service: "helpers", status: "request",
       details: { helpers: r.helpers, hours: r.hours, packing: r.packing },
@@ -35,7 +36,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
       reviewReasons: sameDay ? ["Same-day request"] : [],
     };
   } else if (r.service === "hourly") {
-    const est = hourlyEstimate(r);
+    const est = hourlyEstimate(r, pc);
     payload = {
       refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay ? "needs_review" : "request",
       details: { tier: r.tier, movers: r.movers, bedrooms: r.bedrooms, hours: r.hours, packing: r.packing, packers: r.packers, packingHours: r.packingHours, supplies: r.supplies },
@@ -54,7 +55,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
     const customUnknown = r.custom.some((c) => customM3(c) == null);
     const itemCount = Object.values(r.qty).reduce((a, b) => a + b, 0) + r.custom.length;
     if (itemCount === 0) return { ok: false, error: "Please add at least one item." };
-    const est = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown });
+    const est = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown }, pc);
     payload = {
       refPrefix: "Q", service: "fixed", status: "needs_review", volumeM3: volume,
       details: { hoursEstimate: est.hours, breakdown: est.breakdown },
@@ -65,7 +66,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
       ],
       quote: {
         kind: "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
-        accepted: true, termsVersion: TERMS_VERSION, validDays: fixedPrice.quoteValidDays,
+        accepted: true, termsVersion: TERMS_VERSION, validDays: pc.fixed.quoteValidDays,
       },
       reviewReasons: [
         "Fixed price needs office approval",
@@ -79,7 +80,8 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
 
   const full = {
     ...payload, isTest, when: r.when, contact: r.contact, source: "web",
-    inputs: { ...r, contact: undefined, pricing: { ...settings, fixedPrice } },
+    inputs: { ...r, contact: undefined, pricing: pc },
+    priceSettingsId: pc.versionId,
   };
 
   if (!hasServiceKey()) {

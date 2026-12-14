@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { formatNZD, settings } from "@/lib/settings";
+import { formatNZD } from "@/lib/settings";
+import { getPricing } from "@/lib/getPricing";
+import type { PricingConfig } from "@/lib/pricingConfig";
 
 type Card = {
   title: string;
@@ -11,10 +13,10 @@ type Card = {
   cta: string;
 };
 
-const hourlyRate = formatNZD(settings.hourly.rates.standard[2]);
-const helperRate = settings.helpers.perHelperCentsPerHour;
-
-const cards: Card[] = [
+function buildCards(pc: PricingConfig): Card[] {
+const hourlyRate = formatNZD(pc.hourly.rates.standard["2"]);
+const helperRate = pc.helpers.perHelperCentsPerHour;
+return [
   {
     title: "Fixed Price",
     tag: "Online quote",
@@ -34,7 +36,7 @@ const cards: Card[] = [
     inclusions: [
       `Standard from ${hourlyRate}/hour for 2 movers and a truck`,
       "Choose 1 to 4 movers, with optional packing",
-      `${settings.hourly.minimumHours}-hour minimum, then ${settings.hourly.incrementMinutes}-minute increments`,
+      `${pc.hourly.minimumHours}-hour minimum, then ${pc.hourly.incrementMinutes}-minute increments`,
     ],
     href: "/hourly",
     cta: "Price and book hourly",
@@ -52,6 +54,7 @@ const cards: Card[] = [
     cta: "Book helpers",
   },
 ];
+}
 
 const otherEnquiries = [
   { type: "long-distance", label: "Long-distance moves" },
@@ -61,7 +64,8 @@ const otherEnquiries = [
   { type: "storage", label: "Storage" },
 ];
 
-export function MovingLanding() {
+export async function MovingLanding() {
+  const cards = buildCards(await getPricing());
   return (
     <>
       <section className="relative overflow-hidden bg-brand-blue text-white">
