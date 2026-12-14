@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CheckCircle2, Clock, Handshake, Plus, Search, Send, Truck, Wallet } from "lucide-react";
+import { Ban, Bell, CheckCircle2, Clock, Handshake, Plus, Search, Send, Truck, Wallet } from "lucide-react";
 import { Card, EmptyState, PageHeader, Stat, btn, field } from "./ui";
 import { OfferStatusBadge } from "./PartnerBits";
 import { formatNZD } from "@/lib/settings";
@@ -31,9 +31,10 @@ const notices: Record<string, string> = {
   paid: "Payment recorded and the jobs are marked paid.", nothing: "There were no unpaid jobs to include.", error: "Something went wrong. Please try again.",
 };
 
-export function DispatchView({ offers, partners, payouts, tab, notice, today, actions }: {
+export function DispatchView({ offers, partners, payouts, tab, notice, today, actions, alerts }: {
   offers: AdminOffer[]; partners: PartnerOption[]; payouts: AdminPayout[]; tab: string; notice?: string; today: string;
   actions: { assign: Action; cancel: Action; complete: Action; recordPayout: Action };
+  alerts?: { held: number; sent: number; emailOn: boolean };
 }) {
   const t = DISPATCH_TABS.find((x) => x.key === tab) ?? DISPATCH_TABS[0];
   const count = (s: string[]) => offers.filter((o) => s.includes(o.status)).length;
@@ -47,6 +48,10 @@ export function DispatchView({ offers, partners, payouts, tab, notice, today, ac
       <PageHeader title="Dispatch Centre" subtitle="Offer jobs to Moving Partners, track who's doing what, and record payments."
         actions={<Link href="/admin/dispatch/new" className={btn.primary}><Plus aria-hidden className="h-4 w-4" />New job offer</Link>} />
       {notice && notices[notice] && <p role="status" className="mb-4 rounded-lg bg-sky-50 px-4 py-2 text-sm font-medium text-sky-900">{notices[notice]}</p>}
+      {alerts && !alerts.emailOn && alerts.held > 0 && (
+        <p className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900"><Bell aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          {alerts.held} partner alert{alerts.held === 1 ? " is" : "s are"} queued but not sent, because email alerts aren&apos;t switched on yet. Partners still see new jobs (with a &ldquo;New&rdquo; badge) when they open the portal.</p>
+      )}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Open offers" value={count(["open"])} icon={Search} href="/admin/dispatch?tab=open" />
         <Stat label="With partners" value={count(["assigned", "in_progress"])} icon={Truck} href="/admin/dispatch?tab=assigned" tone="orange" />

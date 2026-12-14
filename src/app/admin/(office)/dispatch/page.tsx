@@ -6,6 +6,7 @@ import { userClient } from "@/lib/supabase/server";
 import { PageSkeleton } from "@/components/admin/ui";
 import { DispatchView, type AdminOffer, type AdminPayout } from "@/components/admin/DispatchView";
 import { todayNZ } from "@/lib/dates";
+import { emailAlertsReady } from "@/lib/partners/alerts";
 import { assignOffer, cancelOffer, completeOffer, recordPayout } from "./actions";
 
 export const metadata: Metadata = { title: "Dispatch", robots: { index: false } };
@@ -16,14 +17,17 @@ async function Dispatch({ searchParams }: { searchParams: Promise<{ tab?: string
   await connection();
   const [, sp] = await Promise.all([requireOffice(), searchParams]);
   const sb = await userClient();
-  const [{ data: offers }, { data: partners }, { data: payouts }] = await Promise.all([
+  const [{ data: offers }, { data: partners }, { data: payouts }, { count: held }, { count: sent }] = await Promise.all([
     sb.from("job_offers").select(OFFER_COLS).order("move_date", { ascending: false }).limit(500),
     sb.from("partners").select("id, business_name").eq("status", "approved").order("business_name"),
     sb.from("partner_payouts").select("id, amount_cents, paid_on, reference, note, partners(business_name)").order("paid_on", { ascending: false }).limit(50),
+    sb.from("partner_notifications").select("id", { count: "exact", head: true }).eq("status", "held"),
+    sb.from("partner_notifications").select("id", { count: "exact", head: true }).eq("status", "sent"),
   ]);
   return (
     <DispatchView offers={(offers ?? []) as unknown as AdminOffer[]} partners={partners ?? []} payouts={(payouts ?? []) as unknown as AdminPayout[]}
-      tab={sp.tab ?? "open"} notice={sp.n} today={todayNZ()} actions={{ assign: assignOffer, cancel: cancelOffer, complete: completeOffer, recordPayout }} />
+      tab={sp.tab ?? "open"} notice={sp.n} today={todayNZ()} actions={{ assign: assignOffer, cancel: cancelOffer, complete: completeOffer, recordPayout }}
+      alerts={{ held: held ?? 0, sent: sent ?? 0, emailOn: emailAlertsReady() }} />
   );
 }
 

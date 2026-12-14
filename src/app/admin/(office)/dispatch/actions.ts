@@ -6,6 +6,7 @@ import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { dollarsToCents, newOfferReference } from "@/lib/partners/dispatch";
 import { REGIONS } from "@/lib/partners/constants";
+import { queueJobAlerts } from "@/lib/partners/alerts";
 
 const opt = (max: number) => z.string().trim().max(max).transform((s) => s || null);
 const optNum = (max: number) => z.string().trim().transform((s) => (s === "" ? null : Number(s))).refine((n) => n === null || (Number.isFinite(n) && n >= 0 && n <= max));
@@ -58,6 +59,8 @@ export async function createOffer(_: OfferState, f: FormData): Promise<OfferStat
   const priv = { customer_name: d.customer_name, customer_phone: d.customer_phone, pickup_address: d.pickup_address, dropoff_address: d.dropoff_address, instructions: d.instructions };
   if (Object.values(priv).some(Boolean)) await sb.from("job_offer_private").insert({ offer_id: id, ...priv });
   await sb.from("job_offer_events").insert({ offer_id: id, actor: me.userId, event: d.offered_to ? "offered_direct" : "posted" });
+  const { data: posted } = await sb.from("job_offers").select("reference, region, from_area, to_area, move_date, start_time, payout_cents, offered_to").eq("id", id).single();
+  if (posted) await queueJobAlerts(sb, id, posted);
   revalidatePath("/admin/dispatch");
   redirect("/admin/dispatch?tab=open&n=created");
 }
@@ -81,7 +84,10 @@ export async function cancelOffer(f: FormData) {
   const id = idOf(f);
   const sb = await userClient();
   const { data } = await sb.from("job_offers").update({ status: "cancelled" }).eq("id", id).in("status", ["open", "assigned"]).select("id");
-  if (data?.length) await sb.from("job_offer_events").insert({ offer_id: id, actor: me.userId, event: "cancelled" });
+  if (data?.length) {
+    await sb.from("job_offer_events").insert({ offer_id: id, actor: me.userId, event: "cancelled" });
+    await sb.from("partner_notifications").update({ status: "skipped", error: "job cancelled" }).eq("offer_id", id).eq("status", "held");
+  }
   revalidatePath("/admin/dispatch");
 }
 

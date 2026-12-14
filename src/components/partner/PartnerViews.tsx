@@ -4,7 +4,7 @@ import { EmptyState, Stat } from "@/components/admin/ui";
 import { formatNZD } from "@/lib/settings";
 import { relativeDay } from "@/lib/admin/overview";
 import { jobTypeLabels, offerStatusLabels, partnerStatusHelp, partnerStatusLabels, partnerStatusTone } from "@/lib/partners/constants";
-import { earningsSummary, route, splitOffers, type OfferPrivate, type PartnerOffer, type PartnerPayout } from "@/lib/partners/summary";
+import { earningsSummary, newJobCount, route, splitOffers, type OfferPrivate, type PartnerOffer, type PartnerPayout } from "@/lib/partners/summary";
 import { SubmitButton } from "./SubmitButton";
 
 type Action = (fd: FormData) => void | Promise<void>;
@@ -25,6 +25,7 @@ export function StatusBanner({ status, message }: { status: string; message: str
       <p className="flex items-center gap-2 font-bold"><AlertCircle aria-hidden className="h-5 w-5" />{partnerStatusLabels[status] ?? status}</p>
       <p className="mt-1">{partnerStatusHelp[status]}</p>
       {message && <p className="mt-2 rounded-lg bg-white/70 p-3 text-slate-800"><span className="font-semibold">Message from Sweet as Mover:</span> {message}</p>}
+      {["submitted", "under_review", "info_required"].includes(status) && <Link href="/partner/documents" className="mt-3 inline-block rounded-full bg-white px-4 py-2 font-semibold text-brand-blue ring-1 ring-brand-blue/30">Upload your documents</Link>}
     </div>
   );
 }
@@ -38,13 +39,14 @@ function Fact({ icon: Icon, children }: { icon: typeof Clock; children: React.Re
   return <span className="inline-flex items-center gap-1.5 text-sm text-slate-700"><Icon aria-hidden className="h-4 w-4 text-slate-400" />{children}</span>;
 }
 
-export function OfferCard({ o, today, children, details }: { o: PartnerOffer; today: string; children?: React.ReactNode; details?: OfferPrivate }) {
+export function OfferCard({ o, today, children, details, isNew }: { o: PartnerOffer; today: string; children?: React.ReactNode; details?: OfferPrivate; isNew?: boolean }) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             {jobTypeLabels[o.job_type] ?? o.job_type}<span aria-hidden>·</span>{o.region}
+            {isNew && <span className="rounded-md bg-brand-blue px-1.5 py-0.5 text-[10px] text-white">New</span>}
             {o.is_direct_offer && o.status === "open" && <span className="rounded-md bg-brand-orange/15 px-1.5 py-0.5 text-[10px] text-orange-700">Offered to you</span>}
           </p>
           <h3 className="mt-1 text-lg font-bold leading-snug text-slate-900">{route(o)}</h3>
@@ -85,7 +87,7 @@ export function OfferCard({ o, today, children, details }: { o: PartnerOffer; to
   );
 }
 
-export function DashboardView({ ownerName, status, message, offers, today }: { ownerName: string; status: string; message: string | null; offers: PartnerOffer[]; today: string }) {
+export function DashboardView({ ownerName, status, message, offers, today, seenAt = null }: { ownerName: string; status: string; message: string | null; offers: PartnerOffer[]; today: string; seenAt?: string | null }) {
   const { available, upcoming } = splitOffers(offers);
   const e = earningsSummary(offers, today);
   const next = upcoming[0];
@@ -94,7 +96,7 @@ export function DashboardView({ ownerName, status, message, offers, today }: { o
       <PageTitle title={`Kia ora, ${ownerName.split(" ")[0]}`} subtitle={status === "approved" ? "Here's what's happening with your jobs." : undefined} />
       <StatusBanner status={status} message={message} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Jobs available" value={available.length} icon={Search} href="/partner/jobs" />
+        <Stat label="Jobs available" value={available.length} icon={Search} href="/partner/jobs" hint={newJobCount(offers, seenAt) ? `${newJobCount(offers, seenAt)} new since you last looked` : undefined} />
         <Stat label="Upcoming jobs" value={upcoming.length} icon={Briefcase} href="/partner/my-jobs" tone="orange" />
         <Stat label="Earned this week" value={formatNZD(e.weekCents)} icon={Wallet} href="/partner/earnings" tone="green" />
         <Stat label="Jobs completed" value={e.completedCount} icon={CheckCircle2} tone="slate" />
@@ -129,7 +131,7 @@ export function Notice({ code }: { code?: string }) {
   return n ? <p role="status" className={`mb-4 rounded-xl p-3 font-semibold ${n.tone}`}>{n.text}</p> : null;
 }
 
-export function JobsView({ offers, approved, status, message, today, accept, notice }: { offers: PartnerOffer[]; approved: boolean; status: string; message: string | null; today: string; accept: Action; notice?: string }) {
+export function JobsView({ offers, approved, status, message, today, accept, notice, seenAt = null }: { offers: PartnerOffer[]; approved: boolean; status: string; message: string | null; today: string; accept: Action; notice?: string; seenAt?: string | null }) {
   const { available } = splitOffers(offers);
   return (
     <>
@@ -139,7 +141,7 @@ export function JobsView({ offers, approved, status, message, today, accept, not
       {approved && (available.length ? (
         <div className="grid gap-3 md:grid-cols-2">
           {available.map((o) => (
-            <OfferCard key={o.id} o={o} today={today}>
+            <OfferCard key={o.id} o={o} today={today} isNew={!!seenAt && o.created_at > seenAt}>
               <form action={accept}>
                 <input type="hidden" name="offer" value={o.id} />
                 <SubmitButton pending="Accepting…" confirm={`Accept ${route(o)} on ${relativeDay(o.move_date, today)} for ${formatNZD(o.payout_cents)}?`}

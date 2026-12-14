@@ -8,7 +8,7 @@ async function BusinessName({ name }: { name: Promise<string> }) {
 }
 
 /** Mobile-first frame for Moving Partners: blue top bar, tabs at the bottom on phones and in the bar on computers. */
-export function PartnerShell({ name, children }: { name: Promise<string>; children: React.ReactNode }) {
+export function PartnerShell({ name, newJobs, children }: { name: Promise<string>; newJobs?: Promise<number>; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-slate-50">
       <header className="sticky top-0 z-30 bg-brand-blue pt-[env(safe-area-inset-top)] text-white shadow">
@@ -20,12 +20,12 @@ export function PartnerShell({ name, children }: { name: Promise<string>; childr
               <Suspense fallback={<span className="block h-4 w-24" />}><BusinessName name={name} /></Suspense>
             </span>
           </Link>
-          <div className="hidden md:block"><Suspense fallback={<PartnerTabsStatic variant="top" />}><PartnerTabs variant="top" /></Suspense></div>
+          <div className="hidden md:block"><Suspense fallback={<PartnerTabsStatic variant="top" />}><PartnerTabs variant="top" newJobs={newJobs} /></Suspense></div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:pb-10">{children}</main>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        <Suspense fallback={<PartnerTabsStatic variant="bottom" />}><PartnerTabs variant="bottom" /></Suspense>
+        <Suspense fallback={<PartnerTabsStatic variant="bottom" />}><PartnerTabs variant="bottom" newJobs={newJobs} /></Suspense>
       </div>
     </div>
   );

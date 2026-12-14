@@ -10,5 +10,5 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function PartnerDashboard() {
   await connection();
   const [me, offers] = await Promise.all([requirePartner(), loadPartnerOffers()]);
-  return <DashboardView ownerName={me.ownerName} status={me.status} message={me.message} offers={offers} today={todayNZ()} />;
+  return <DashboardView ownerName={me.ownerName} status={me.status} message={me.message} offers={offers} today={todayNZ()} seenAt={me.jobsSeenAt} />;
 }

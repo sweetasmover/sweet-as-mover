@@ -23,3 +23,14 @@ export const ALL_PARTNER_STATUSES = Object.keys(partnerStatusLabels);
 
 export const jobTypeLabels: Record<string, string> = { fixed: "Fixed price", labour: "Labour only", backload: "Backload", single_item: "Single item" };
 export const offerStatusLabels: Record<string, string> = { open: "Open", assigned: "Assigned", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" };
+
+export const DOC_TYPES: Record<string, string> = {
+  driver_licence: "Driver licence", insurance: "Insurance certificate", vehicle_registration: "Vehicle registration",
+  wof_cof: "WOF or COF", nzbn_gst: "NZBN or GST details", other: "Other",
+};
+export const docStatusLabels: Record<string, string> = { pending: "Waiting for review", accepted: "Accepted", rejected: "Needs replacing" };
+export const docStatusTone: Record<string, string> = {
+  pending: "bg-sky-50 text-sky-800", accepted: "bg-emerald-50 text-emerald-700", rejected: "bg-red-50 text-red-700",
+};
+export const DOC_ACCEPT = "application/pdf,image/jpeg,image/png,image/heic,image/heif,image/webp";
+export const DOC_MAX_BYTES = 10 * 1024 * 1024;

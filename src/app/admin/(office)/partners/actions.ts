@@ -23,3 +23,14 @@ export async function updatePartner(f: FormData) {
   revalidatePath("/admin/partners");
   revalidatePath(`/admin/partners/${d.id}`);
 }
+
+export async function reviewDocument(f: FormData) {
+  const me = await requireOffice();
+  const d = z.object({
+    id: z.string().uuid(), partner: z.string().uuid(),
+    status: z.enum(["accepted", "rejected", "pending"]), review_note: z.string().trim().max(500),
+  }).parse(Object.fromEntries(f));
+  const sb = await userClient();
+  await sb.from("partner_documents").update({ status: d.status, review_note: d.review_note || null, reviewed_by: me.userId, reviewed_at: new Date().toISOString() }).eq("id", d.id);
+  revalidatePath(`/admin/partners/${d.partner}`);
+}

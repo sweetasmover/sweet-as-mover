@@ -1,13 +1,14 @@
 import "server-only";
+import { cache } from "react";
 import { userClient } from "@/lib/supabase/server";
 import { OFFER_COLUMNS, type OfferPrivate, type PartnerOffer, type PartnerPayout } from "./summary";
 
 /** Every offer this partner may see: open jobs (if approved) and their own jobs. RLS-filtered view. */
-export async function loadPartnerOffers(): Promise<PartnerOffer[]> {
+export const loadPartnerOffers = cache(async (): Promise<PartnerOffer[]> => {
   const sb = await userClient();
   const { data } = await sb.from("partner_job_offers").select(OFFER_COLUMNS).order("move_date").limit(300);
   return (data ?? []) as PartnerOffer[];
-}
+});
 
 export async function loadPrivateDetails(ids: string[]): Promise<Record<string, OfferPrivate>> {
   if (!ids.length) return {};

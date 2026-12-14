@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Building2, ClipboardCheck, Lock, Truck, Wallet } from "lucide-react";
+import { Building2, ClipboardCheck, ExternalLink, FileText, Lock, Truck, Wallet } from "lucide-react";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { Card, PageHeader, PageSkeleton, btn, field } from "@/components/admin/ui";
 import { PartnerStatusBadge } from "@/components/admin/PartnerBits";
-import { ALL_PARTNER_STATUSES, partnerStatusLabels } from "@/lib/partners/constants";
+import { ALL_PARTNER_STATUSES, DOC_TYPES, docStatusLabels, docStatusTone, partnerStatusLabels } from "@/lib/partners/constants";
+import { formatNZDate } from "@/lib/dates";
 import { formatNZD } from "@/lib/settings";
-import { updatePartner } from "../actions";
+import { reviewDocument, updatePartner } from "../actions";
 
 export const metadata: Metadata = { title: "Partner", robots: { index: false } };
 
@@ -16,11 +17,19 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const [, { id }] = await Promise.all([requireOffice(), params]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await userClient();
-  const [{ data: p }, { data: vehicles }, { data: jobs }] = await Promise.all([
+  const [{ data: p }, { data: vehicles }, { data: jobs }, { data: docs }] = await Promise.all([
     sb.from("partners").select("*").eq("id", id).maybeSingle(),
     sb.from("partner_vehicles").select("*").eq("partner_id", id).order("created_at"),
     sb.from("job_offers").select("status, payout_cents, payout_id").eq("partner_id", id),
+    sb.from("partner_documents").select("id, doc_type, file_path, file_name, expires_on, status, review_note, created_at").eq("partner_id", id).order("created_at", { ascending: false }),
   ]);
+  // Short-lived private links so documents can be opened without making them public.
+  const links: Record<string, string> = {};
+  if (docs?.length) {
+    const { data: signed } = await sb.storage.from("partner-docs").createSignedUrls(docs.map((d) => d.file_path), 600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) links[s.path] = s.signedUrl;
+  }
+  const today = new Date().toISOString().slice(0, 10);
   if (!p) notFound();
   const done = (jobs ?? []).filter((j) => j.status === "completed");
   const unpaid = done.filter((j) => !j.payout_id).reduce((t, j) => t + j.payout_cents, 0);
@@ -40,6 +49,29 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               {row("Experience", p.years_experience != null ? `${p.years_experience} years` : null)}{row("Movers available", p.movers_available)}
               {row("Areas", p.regions?.join(", "))}{row("Services", p.services?.join(", "))}{row("Equipment", p.equipment)}
             </dl>
+          </Card>
+          <Card title="Documents" icon={FileText} actions={<span className="flex items-center gap-1 text-xs text-slate-500"><Lock aria-hidden className="h-3.5 w-3.5" />Private</span>}>
+            {docs?.length ? (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {docs.map((d) => (
+                  <li key={d.id} className="py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold">{DOC_TYPES[d.doc_type] ?? d.doc_type} <span className={`ml-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${docStatusTone[d.status]}`}>{docStatusLabels[d.status]}</span></p>
+                        <p className="truncate text-slate-500">{d.file_name}{d.expires_on ? <> · <span className={d.expires_on < today ? "font-semibold text-red-700" : ""}>{d.expires_on < today ? "expired" : "expires"} {formatNZDate(d.expires_on)}</span></> : ""}</p>
+                      </div>
+                      {links[d.file_path] && <a href={links[d.file_path]} target="_blank" rel="noreferrer" className={btn.secondary}><ExternalLink aria-hidden className="h-4 w-4" />Open</a>}
+                    </div>
+                    <form action={reviewDocument} className="mt-2 flex flex-wrap items-center gap-2">
+                      <input type="hidden" name="id" value={d.id} /><input type="hidden" name="partner" value={p.id} />
+                      <input name="review_note" defaultValue={d.review_note ?? ""} maxLength={500} placeholder="Note to partner (optional)" className={`${field} min-w-40 flex-1`} />
+                      <button name="status" value="accepted" className={btn.secondary}>Accept</button>
+                      <button name="status" value="rejected" className={btn.danger}>Ask for a new one</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">No documents uploaded yet. Partners upload them from their portal (Account, then Documents).</p>}
           </Card>
           <Card title="Vehicles" icon={Truck} actions={<span className="flex items-center gap-1 text-xs text-slate-500"><Lock aria-hidden className="h-3.5 w-3.5" />Capacity is office-only</span>}>
             {vehicles?.length ? (

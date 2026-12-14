@@ -42,3 +42,7 @@ export function earningsSummary(offers: PartnerOffer[], today: string) {
 
 /** "Riccarton → Rolleston" */
 export const route = (o: Pick<PartnerOffer, "from_area" | "to_area">) => (o.to_area ? `${o.from_area} → ${o.to_area}` : o.from_area);
+
+/** Open jobs posted since the partner last looked at Find jobs. */
+export const newJobCount = (offers: PartnerOffer[], seenAt: string | null) =>
+  splitOffers(offers).available.filter((o) => !seenAt || o.created_at > seenAt).length;
