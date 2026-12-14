@@ -9,7 +9,9 @@ import { Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
 import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { StopsEditor, newStop, stopFlags, type Stop } from "@/components/form/StopsEditor";
-import { Submitted, makeReference } from "@/components/form/Submitted";
+import { Submitted } from "@/components/form/Submitted";
+import { submitRequest } from "@/app/actions/submitRequest";
+
 
 type State = {
   step: 1 | 2 | 3 | 4;
@@ -33,6 +35,23 @@ export function QuoteForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
   const [done, setDone] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function send() {
+    setPending(true);
+    setFormError(null);
+    try {
+      const res = await submitRequest({ service: "fixed", stops: s.stops, when: s.when, contact: s.contact, qty: s.qty, custom: s.custom, termsAccepted: s.termsAccepted });
+      if (res.ok) { setSaved(res.saved); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      else setFormError(res.error);
+    } catch {
+      setFormError("Sorry, something went wrong. Please try again or call us.");
+    } finally {
+      setPending(false);
+    }
+  }
   const [search, setSearch] = useState("");
   const [room, setRoom] = useState<string>("All");
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
@@ -87,14 +106,14 @@ export function QuoteForm() {
     e.preventDefault();
     if (!validateStep()) return;
     if (s.step < 4) go((s.step + 1) as State["step"]);
-    else setDone(makeReference("Q"));
+    else void send();
   }
 
   const setQty = (id: string, n: number) => setS({ ...s, qty: { ...s.qty, [id]: Math.max(0, n) } });
 
   if (done)
     return (
-      <Submitted reference={done} heading="Quote request received" onReset={() => { setS(initial); setDone(null); }}>
+      <Submitted saved={saved} reference={done} heading="Quote request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
         <p>{formatNZDate(s.when.date)}, preferred start {s.when.time}.</p>
         <p>{count} items, about {volume} m³.</p>
@@ -264,12 +283,13 @@ export function QuoteForm() {
           </Section>
         )}
 
+        {formError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
         <div className="flex gap-3">
           {s.step > 1 && (
             <button type="button" onClick={() => go((s.step - 1) as State["step"])}
               className="flex-1 rounded-full border-2 border-brand-blue px-6 py-4 text-lg font-bold text-brand-blue">Back</button>
           )}
-          <button type="submit" className="flex-[2] rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow">
+          <button type="submit" disabled={pending} className="flex-[2] rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow disabled:opacity-60">
             {s.step < 4 ? "Continue" : "Send my quote request"}
           </button>
         </div>

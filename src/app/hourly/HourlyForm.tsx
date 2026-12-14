@@ -9,7 +9,9 @@ import { ContactFields, emptyContact, validateContact, type Contact } from "@/co
 import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { StopsEditor, newStop, type Stop } from "@/components/form/StopsEditor";
 import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
-import { Submitted, makeReference } from "@/components/form/Submitted";
+import { Submitted } from "@/components/form/Submitted";
+import { submitRequest } from "@/app/actions/submitRequest";
+
 
 type State = HourlyInput & {
   bedrooms: number;
@@ -38,6 +40,23 @@ export function HourlyForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
   const [done, setDone] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function send() {
+    setPending(true);
+    setFormError(null);
+    try {
+      const res = await submitRequest({ service: "hourly", tier: s.tier, movers: s.movers, bedrooms: s.bedrooms, hours: s.hours, packing: s.packing, packers: s.packers, packingHours: s.packingHours, supplies: s.supplies, stops: s.stops, when: s.when, contact: s.contact, highValue: s.highValue, termsAccepted: s.termsAccepted });
+      if (res.ok) { setSaved(res.saved); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      else setFormError(res.error);
+    } catch {
+      setFormError("Sorry, something went wrong. Please try again or call us.");
+    } finally {
+      setPending(false);
+    }
+  }
   const est = hourlyEstimate(s);
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
   const rateFor = (tier: State["tier"]) => cfg.rates[tier][s.movers];
@@ -56,12 +75,12 @@ export function HourlyForm() {
       setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus(), 0);
       return;
     }
-    setDone(makeReference("R"));
+    void send();
   }
 
   if (done)
     return (
-      <Submitted reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
+      <Submitted saved={saved} reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
         onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.tier === "premium" ? "Premium" : "Standard"}: truck and {s.movers} movers, about {s.hours} hours.</p>
         <p>{formatNZDate(s.when.date)} at {s.when.time}.</p>
@@ -138,7 +157,8 @@ export function HourlyForm() {
               <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({settings.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
             </>
           )}
-          <button type="submit" className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow">
+          {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
+          <button type="submit" disabled={pending} className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow disabled:opacity-60">
             {est.needsQuote ? "Request a quote" : "Request this booking"}
           </button>
         </div>

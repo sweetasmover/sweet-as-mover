@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DEMO_MODE } from "@/lib/settings";
 
-export function Submitted({ reference, heading, children, onReset }: { reference: string; heading: string; children: React.ReactNode; onReset: () => void }) {
+export function Submitted({ reference, heading, children, onReset, saved = false }: { reference: string; heading: string; children: React.ReactNode; onReset: () => void; saved?: boolean }) {
   return (
     <section className="mx-auto max-w-2xl px-4 py-12" aria-live="polite">
       <div className="rounded-2xl border-2 border-green-700 bg-green-50 p-6">
@@ -9,7 +9,9 @@ export function Submitted({ reference, heading, children, onReset }: { reference
         <p className="mt-2 text-lg">Your reference is <strong className="font-mono">{reference}</strong>.</p>
         {DEMO_MODE && (
           <p className="mt-3 rounded-lg bg-brand-yellow/40 px-3 py-2 text-sm font-semibold">
-            Preview only: this request was saved in this browser and has not been sent to Sweet as Mover. No booking is held and no payment is due.
+            {saved
+              ? "Test mode: this request was saved as a test in our system. It is not a real booking, nothing is held and no payment is due."
+              : "Preview only: this request was not sent to Sweet as Mover. No booking is held and no payment is due."}
           </p>
         )}
         <div className="mt-4 space-y-2">{children}</div>
@@ -22,10 +24,3 @@ export function Submitted({ reference, heading, children, onReset }: { reference
   );
 }
 
-export function makeReference(prefix: string): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let s = "";
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  bytes.forEach((b) => (s += chars[b % chars.length]));
-  return `SAM-${prefix}-${s}`;
-}

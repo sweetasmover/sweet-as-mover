@@ -8,7 +8,9 @@ import { Counter, HoursPicker, Section, TextField, Toggle } from "@/components/f
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
 import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
-import { Submitted, makeReference } from "@/components/form/Submitted";
+import { Submitted } from "@/components/form/Submitted";
+import { submitRequest } from "@/app/actions/submitRequest";
+
 
 type State = { helpers: number; hours: number; packing: boolean; address: string; when: When; contact: Contact };
 const initial: State = { helpers: 2, hours: 2, packing: false, address: "", when: emptyWhen, contact: emptyContact };
@@ -17,6 +19,23 @@ export function HelperForm() {
   const [s, setS] = usePersistentState<State>("sam-helpers-v1", initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function send() {
+    setPending(true);
+    setFormError(null);
+    try {
+      const res = await submitRequest({ service: "helpers", helpers: s.helpers, hours: s.hours, packing: s.packing, address: s.address, when: s.when, contact: s.contact });
+      if (res.ok) { setSaved(res.saved); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      else setFormError(res.error);
+    } catch {
+      setFormError("Sorry, something went wrong. Please try again or call us.");
+    } finally {
+      setPending(false);
+    }
+  }
   const cfg = settings.helpers;
   const est = helperEstimate({ helpers: s.helpers, hours: s.hours, packing: s.packing });
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
@@ -32,12 +51,12 @@ export function HelperForm() {
       document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
       return;
     }
-    setDone(makeReference("H"));
+    void send();
   }
 
   if (done)
     return (
-      <Submitted reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
+      <Submitted saved={saved} reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.helpers} helper{s.helpers === 1 ? "" : "s"} for about {s.hours} hours{s.packing ? ", including packing" : ""}.</p>
         <p>{formatNZDate(s.when.date)} at {s.when.time}, {s.address}.</p>
         <p className="text-xl font-black">Estimated total {formatNZD(est.totalCents)}</p>
@@ -74,7 +93,8 @@ export function HelperForm() {
         <div className="rounded-2xl border-2 border-neutral-200 p-5">
           <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
           <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({settings.depositPercent}%). Final amount is based on the actual time worked.</p>
-          <button type="submit" className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow">
+          {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
+          <button type="submit" disabled={pending} className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow disabled:opacity-60">
             Request my helpers
           </button>
         </div>

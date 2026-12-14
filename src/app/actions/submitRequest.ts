@@ -1,0 +1,97 @@
+"use server";
+import { requestSchema } from "@/lib/booking/schema";
+import { fixedEstimate, helperEstimate, hourlyEstimate } from "@/lib/pricing";
+import { catalog, customM3, totalVolume } from "@/lib/inventory";
+import { stopFlags } from "@/lib/booking/stops";
+import { fixedPrice, settings } from "@/lib/settings";
+import { todayNZ } from "@/lib/dates";
+import { LIVE_BOOKINGS } from "@/lib/supabase/env";
+import { adminClient, hasServiceKey } from "@/lib/supabase/admin";
+
+export type SubmitResult =
+  | { ok: true; reference: string; saved: boolean; isTest: boolean }
+  | { ok: false; error: string };
+
+const TERMS_VERSION = "draft-2026-12";
+
+/** Saves a quote or booking request. Prices are recomputed here; browser totals are ignored. */
+export async function submitRequest(raw: unknown): Promise<SubmitResult> {
+  const parsed = requestSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Some details are missing or invalid. Please check the form." };
+  const r = parsed.data;
+  if (r.when.date < todayNZ()) return { ok: false, error: "Please choose today or a future date." };
+
+  const isTest = !LIVE_BOOKINGS;
+  const sameDay = r.when.date === todayNZ();
+  let payload: Record<string, unknown>;
+
+  if (r.service === "helpers") {
+    const est = helperEstimate(r);
+    payload = {
+      refPrefix: "H", service: "helpers", status: "request",
+      details: { helpers: r.helpers, hours: r.hours, packing: r.packing },
+      stops: [{ kind: "job", address: r.address, flags: [] }],
+      quote: { kind: "helpers_estimate", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents, validDays: 14 },
+      reviewReasons: sameDay ? ["Same-day request"] : [],
+    };
+  } else if (r.service === "hourly") {
+    const est = hourlyEstimate(r);
+    payload = {
+      refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay ? "needs_review" : "request",
+      details: { tier: r.tier, movers: r.movers, bedrooms: r.bedrooms, hours: r.hours, packing: r.packing, packers: r.packers, packingHours: r.packingHours, supplies: r.supplies },
+      stops: r.stops.map((s) => ({ ...s, flags: stopFlags(s) })),
+      highValue: r.highValue,
+      quote: {
+        kind: est.needsQuote ? "quote_needed" : "hourly_estimate", lines: est.lines, totalCents: est.totalCents,
+        depositCents: est.depositCents, accepted: true, termsVersion: TERMS_VERSION, validDays: 14,
+      },
+      reviewReasons: [...(est.needsQuote ? ["Unpriced options selected"] : []), ...(sameDay ? ["Same-day request"] : []), ...(r.highValue ? ["High-value items"] : [])],
+    };
+  } else {
+    const volume = totalVolume(r.qty, r.custom);
+    const accessFlags = r.stops.reduce((n, s) => n + stopFlags(s).length, 0);
+    const heavyItems = catalog.filter((c) => c.heavy).reduce((n, c) => n + (r.qty[c.id] ?? 0), 0);
+    const customUnknown = r.custom.some((c) => customM3(c) == null);
+    const itemCount = Object.values(r.qty).reduce((a, b) => a + b, 0) + r.custom.length;
+    if (itemCount === 0) return { ok: false, error: "Please add at least one item." };
+    const est = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown });
+    payload = {
+      refPrefix: "Q", service: "fixed", status: "needs_review", volumeM3: volume,
+      details: { hoursEstimate: est.hours, breakdown: est.breakdown },
+      stops: r.stops.map((s) => ({ ...s, flags: stopFlags(s) })),
+      items: [
+        ...catalog.filter((c) => (r.qty[c.id] ?? 0) > 0).map((c) => ({ catalogId: c.id, name: c.name, quantity: r.qty[c.id], m3Each: c.m3 })),
+        ...r.custom.map((c) => ({ name: c.name || "Custom item", quantity: c.qty, m3Each: customM3(c) ?? "", dimensions: [c.lengthCm, c.widthCm, c.heightCm].join("×") })),
+      ],
+      quote: {
+        kind: "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
+        accepted: true, termsVersion: TERMS_VERSION, validDays: fixedPrice.quoteValidDays,
+      },
+      reviewReasons: [
+        "Fixed price needs office approval",
+        ...(customUnknown ? ["Custom items missing measurements"] : []),
+        ...(heavyItems ? ["Heavy or special items"] : []),
+        ...(accessFlags ? ["Access difficulties"] : []),
+        ...(sameDay ? ["Same-day request"] : []),
+      ],
+    };
+  }
+
+  const full = {
+    ...payload, isTest, when: r.when, contact: r.contact, source: "web",
+    inputs: { ...r, contact: undefined, pricing: { ...settings, fixedPrice } },
+  };
+
+  if (!hasServiceKey()) {
+    // Database not connected yet: nothing is saved.
+    return { ok: true, reference: `SAM-${String(payload.refPrefix)}-PREVIEW`, saved: false, isTest: true };
+  }
+  try {
+    const { data, error } = await adminClient().rpc("create_booking_request", { p: full });
+    if (error || !data?.[0]) throw error ?? new Error("no data");
+    return { ok: true, reference: data[0].reference as string, saved: true, isTest };
+  } catch (e) {
+    console.error("create_booking_request failed", (e as Error)?.message);
+    return { ok: false, error: "Sorry, we couldn't save your request. Please try again or call us." };
+  }
+}

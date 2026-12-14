@@ -1,5 +1,7 @@
 "use client";
 import { Select, TextField, Toggle } from "./Fields";
+import { stopFlags } from "@/lib/booking/stops";
+export { stopFlags };
 
 export type Stop = {
   kind: "pickup" | "dropoff";
@@ -14,14 +16,6 @@ export type Stop = {
 export const newStop = (kind: Stop["kind"]): Stop => ({
   kind, address: "", property: "House", stairs: "None", lift: false, walk: "Under 10 m", parking: "Driveway or right outside",
 });
-
-export function stopFlags(s: Stop): string[] {
-  const f: string[] = [];
-  if (s.stairs !== "None" && !s.lift) f.push("stairs");
-  if (s.walk === "Over 30 m") f.push("long walk");
-  if (s.parking === "Hard to park or no truck access") f.push("tricky truck access");
-  return f;
-}
 
 export function StopsEditor({ stops, onChange, errors }: { stops: Stop[]; onChange: (s: Stop[]) => void; errors?: Record<number, string> }) {
   const update = (i: number, patch: Partial<Stop>) => onChange(stops.map((s, j) => (j === i ? { ...s, ...patch } : s)));
