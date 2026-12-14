@@ -5,7 +5,7 @@ import { userClient } from "@/lib/supabase/server";
 import { todayNZ } from "@/lib/dates";
 import { nzClock, nzDateOf, nzLocalToIso, parseRange } from "@/lib/admin/nzTime";
 import { serviceLabels } from "@/lib/admin/labels";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthView, PeriodNav, ViewSwitch, monthGrid, monthOf, type CalJob } from "@/components/admin/MonthView";
 import { PageHeader, statusShort } from "@/components/admin/ui";
 
 const addDays = (iso: string, n: number) => {
@@ -22,9 +22,43 @@ const dayLabel = (iso: string) =>
 
 type Res = { id: string; kind: string; during: string; booking_id: string | null; vehicles: { name: string } | null; staff: { full_name: string } | null; bookings: { reference: string } | null };
 
-async function Week({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+type SP = { week?: string; view?: string; month?: string; day?: string };
+
+async function Month({ month, day }: { month: string; day?: string }) {
+  const today = todayNZ();
+  const grid = monthGrid(month);
+  const from = grid[0], to = addDays(grid[grid.length - 1], 1);
+  const sb = await userClient();
+  const [{ data: bookings }, { data: res }] = await Promise.all([
+    sb.from("bookings").select("id, reference, service, status, start_time, move_date, is_test, customers(full_name)")
+      .gte("move_date", from).lt("move_date", to).not("status", "in", "(cancelled,expired)"),
+    sb.from("reservations").select("kind, during, vehicles(name), staff(full_name)")
+      .is("released_at", null).neq("kind", "job").overlaps("during", `[${nzLocalToIso(`${from}T00:00`)},${nzLocalToIso(`${to}T00:00`)})`),
+  ]);
+  const jobs: CalJob[] = (bookings ?? []).map((b) => ({
+    id: b.id, reference: b.reference, status: b.status, service: b.service, start_time: b.start_time, move_date: b.move_date as string, is_test: b.is_test,
+    name: (b.customers as unknown as { full_name: string } | null)?.full_name ?? b.reference,
+  }));
+  const blocks = ((res ?? []) as unknown as Res[]).flatMap((r) => {
+    const rng = parseRange(r.during);
+    if (!rng) return [];
+    const out = [];
+    for (let d = nzDateOf(rng[0]); d <= nzDateOf(rng[1]) && out.length < 62; d = addDays(d, 1))
+      out.push({ date: d, label: `${r.vehicles?.name ?? r.staff?.full_name}: ${r.kind} ${nzClock(rng[0])} to ${nzClock(rng[1])}` });
+    return out;
+  });
+  const selected = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : monthOf(today) === month ? today : `${month}-01`;
+  return <MonthView month={month} today={today} selected={selected} jobs={jobs} blocks={blocks} />;
+}
+
+async function Calendar({ searchParams }: { searchParams: Promise<SP> }) {
   await requireOffice();
-  const { week } = await searchParams;
+  const sp = await searchParams;
+  if (sp.view === "month") return <Month month={/^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : monthOf(todayNZ())} day={sp.day} />;
+  return <Week week={sp.week} />;
+}
+
+async function Week({ week }: { week?: string }) {
   const start = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(week ?? "") ? week! : todayNZ());
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const end = addDays(start, 7);
@@ -42,11 +76,8 @@ async function Week({ searchParams }: { searchParams: Promise<{ week?: string }>
   return (
     <>
       <PageHeader title="Calendar" subtitle={`Week of ${dayLabel(start)}`}
-        actions={<div className="flex rounded-lg border border-slate-300 bg-white shadow-sm">
-          <Link aria-label="Previous week" className="px-3 py-2 hover:bg-slate-50" href={`/admin/calendar?week=${addDays(start, -7)}`}><ChevronLeft aria-hidden className="h-4 w-4" /></Link>
-          <Link className="border-x border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50" href="/admin/calendar">This week</Link>
-          <Link aria-label="Next week" className="px-3 py-2 hover:bg-slate-50" href={`/admin/calendar?week=${addDays(start, 7)}`}><ChevronRight aria-hidden className="h-4 w-4" /></Link>
-        </div>} />
+        actions={<><ViewSwitch view="week" week={start} month={monthOf(start)} />
+          <PeriodNav label="week" prev={`/admin/calendar?week=${addDays(start, -7)}`} next={`/admin/calendar?week=${addDays(start, 7)}`} todayHref="/admin/calendar" /></>} />
       <div className="grid gap-3 md:grid-cols-7 md:gap-2">
         {days.map((d) => {
           const jobs = (bookings ?? []).filter((b) => dateOf.get(b.id) === d);
@@ -94,7 +125,7 @@ const accent: Record<string, string> = { request: "border-blue-500", needs_revie
 export default function CalendarPage({ searchParams }: PageProps<"/admin/calendar">) {
   return (
     <>
-      <Suspense fallback={<p className="text-slate-500">Loading…</p>}><Week searchParams={searchParams as Promise<{ week?: string }>} /></Suspense>
+      <Suspense fallback={<p className="text-slate-500">Loading…</p>}><Calendar searchParams={searchParams as Promise<SP>} /></Suspense>
     </>
   );
 }

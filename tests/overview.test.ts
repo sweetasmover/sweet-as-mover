@@ -29,3 +29,15 @@ describe("overview", () => {
     expect(relativeDay(null, "2027-02-15")).toBe("No date");
   });
 });
+
+import { monthGrid, shiftMonth } from "../src/lib/admin/month";
+describe("month grid", () => {
+  it("covers whole weeks from Monday", () => {
+    const g = monthGrid("2026-12"); // 1 Dec 2026 is a Tuesday
+    expect(g[0]).toBe("2026-11-30");
+    expect(g.length % 7).toBe(0);
+    expect(g).toContain("2026-12-31");
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+  });
+});
