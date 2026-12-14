@@ -1,19 +1,12 @@
-import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
 import { countNeedsAction } from "@/lib/admin/queries";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { signOut } from "./actions";
 
-async function Shell({ children }: { children: React.ReactNode }) {
-  const me = await requireOffice();
-  const n = await countNeedsAction();
-  return <AdminShell user={{ name: me.name, role: me.role }} badges={{ "/admin/bookings": n }} signOut={signOut}>{children}</AdminShell>;
-}
-
+// The frame renders straight away; who's signed in and the badge count stream in alongside the page.
 export default function OfficeLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <Suspense fallback={<div className="min-h-dvh bg-slate-50" />}>
-      <Shell>{children}</Shell>
-    </Suspense>
-  );
+  const me = requireOffice();
+  const user = me.then((m) => ({ name: m.name, role: m.role }));
+  const badges = me.then(() => countNeedsAction()).then((n) => ({ "/admin/bookings": n }));
+  return <AdminShell user={user} badges={badges} signOut={signOut}>{children}</AdminShell>;
 }

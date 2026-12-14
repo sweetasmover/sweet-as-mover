@@ -16,11 +16,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims verifies the token locally and refreshes it when it has expired.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   // The login page and the sign-in callback must stay reachable while signed out.
   const isPublic = path === "/admin/login" || path.startsWith("/admin/auth/");
-  if (!data.user && path.startsWith("/admin") && !isPublic) {
+  if (!data?.claims && path.startsWith("/admin") && !isPublic) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
   return response;

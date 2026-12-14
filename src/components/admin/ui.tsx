@@ -104,3 +104,19 @@ export function shortAddress(a?: string | null): string {
   const city = parts.findIndex((p) => /christchurch|ōtautahi/i.test(p));
   return city > 0 ? parts[city - 1] : parts[parts.length - 1];
 }
+
+/** Grey placeholder blocks shown while a page loads. */
+export function PageSkeleton() {
+  const bar = "animate-pulse rounded-lg bg-slate-200/70";
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      <div className={`${bar} h-8 w-56`} />
+      <div className={`${bar} mt-2 h-4 w-40`} />
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className={`${bar} h-28 rounded-xl`} />)}</div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className={`${bar} h-72 rounded-xl xl:col-span-2`} />
+        <div className={`${bar} h-72 rounded-xl`} />
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/admin/ui";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { mergePricing } from "@/lib/pricingConfig";
@@ -27,7 +28,7 @@ export default function PricingPage() {
   return (
     <>
       <PageHeader title="Pricing and rates" subtitle="Demo rates until you approve them for launch. Saving creates a new version; quotes already given don't change." />
-      <Suspense fallback={<p>Loading…</p>}><Editor /></Suspense>
+      <Suspense fallback={<PageSkeleton />}><Editor /></Suspense>
     </>
   );
 }

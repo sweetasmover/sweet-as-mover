@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/admin/ui";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/admin/ui";
@@ -114,7 +115,7 @@ export default function TeamPage() {
   return (
     <>
       <PageHeader title="Team and trucks" subtitle="Staff, sign-in access, trucks and time off." />
-      <Suspense fallback={<p>Loading…</p>}><Team /></Suspense>
+      <Suspense fallback={<PageSkeleton />}><Team /></Suspense>
     </>
   );
 }

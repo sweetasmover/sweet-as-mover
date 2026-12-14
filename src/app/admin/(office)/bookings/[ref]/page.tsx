@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageSkeleton } from "@/components/admin/ui";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
@@ -19,23 +20,23 @@ const nzTime = (iso: string) =>
 type Line = { label: string; cents: number | null; note?: string };
 
 async function Detail({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ e?: string }> }) {
-  await requireOffice();
-  const { ref } = await params;
-  const { e } = await searchParams;
-  const sb = await userClient();
-  const { data: b } = await sb.from("bookings")
-    .select("*, customers(*), booking_stops(*), booking_items(*), quote_versions(*), booking_notes(*), audit_events(*), payments(*)")
-    .eq("reference", decodeURIComponent(ref)).maybeSingle();
+  const [{ ref }, { e }, sb] = await Promise.all([params, searchParams, userClient()]);
+  const reference = decodeURIComponent(ref);
+  // Everything loads at once; row level security protects the data and requireOffice gates the page.
+  const [, { data: b }, { data: vehicles }, { data: staff }, { data: res }] = await Promise.all([
+    requireOffice(),
+    sb.from("bookings")
+      .select("*, customers(*), booking_stops(*), booking_items(*), quote_versions(*), booking_notes(*), audit_events(*), payments(*)")
+      .eq("reference", reference).maybeSingle(),
+    sb.from("vehicles").select("id, name").eq("active", true).order("name"),
+    sb.from("staff").select("id, full_name, role").eq("active", true).order("full_name"),
+    sb.from("reservations").select("id, during, vehicles(name), staff(full_name), bookings!inner(reference)").eq("bookings.reference", reference).is("released_at", null),
+  ]);
   if (!b) notFound();
   const stops = [...b.booking_stops].sort((x: { position: number }, y: { position: number }) => x.position - y.position);
   const quotes = [...b.quote_versions].sort((x: { version: number }, y: { version: number }) => y.version - x.version);
   const latest = quotes[0];
   const details = b.details as Record<string, unknown>;
-  const [{ data: vehicles }, { data: staff }, { data: res }] = await Promise.all([
-    sb.from("vehicles").select("id, name").eq("active", true).order("name"),
-    sb.from("staff").select("id, full_name, role").eq("active", true).order("full_name"),
-    sb.from("reservations").select("id, during, vehicles(name), staff(full_name)").eq("booking_id", b.id).is("released_at", null),
-  ]);
   const hoursGuess = Number(details.hours ?? details.hoursEstimate ?? 3);
   const startDefault = b.move_date ? `${b.move_date}T${to24h(b.start_time ?? "8:00 am")}` : "";
   const assigned = (res ?? []) as unknown as { id: string; during: string; vehicles: { name: string } | null; staff: { full_name: string } | null }[];
@@ -224,7 +225,7 @@ const humanVal = (v: unknown) => (typeof v === "boolean" ? (v ? "Yes" : "No") : 
 
 export default function BookingPage({ params, searchParams }: PageProps<"/admin/bookings/[ref]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Detail params={params} searchParams={searchParams as Promise<{ e?: string }>} />
     </Suspense>
   );

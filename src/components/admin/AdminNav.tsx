@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { use } from "react";
 import { CalendarDays, ClipboardList, DollarSign, Globe, LayoutDashboard, Menu, Users } from "lucide-react";
 
 export const navItems = [
@@ -17,7 +18,8 @@ function useActive() {
   return (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(`${href}/`));
 }
 
-export function SideNav({ badges = {} }: { badges?: Record<string, number> }) {
+export function SideNav({ badges: p }: { badges?: Promise<Record<string, number>> }) {
+  const badges = p ? use(p) : {};
   const active = useActive();
   return (
     <nav aria-label="Dashboard" className="space-y-1">
@@ -36,7 +38,8 @@ export function SideNav({ badges = {} }: { badges?: Record<string, number> }) {
   );
 }
 
-export function BottomNav({ badges = {} }: { badges?: Record<string, number> }) {
+export function BottomNav({ badges: p }: { badges?: Promise<Record<string, number>> }) {
+  const badges = p ? use(p) : {};
   const active = useActive();
   const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
   const moreActive = ["/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
@@ -52,6 +55,27 @@ export function BottomNav({ badges = {} }: { badges?: Record<string, number> }) 
           </Link>
         );
       })}
+    </nav>
+  );
+}
+
+/** Shown for a split second while the current page and badges load. */
+export function SideNavStatic() {
+  return (
+    <nav aria-label="Dashboard" className="space-y-1">
+      {navItems.map(({ href, label, icon: Icon }) => (
+        <Link key={href} href={href} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300"><Icon aria-hidden className="h-5 w-5 text-slate-400" />{label}</Link>
+      ))}
+    </nav>
+  );
+}
+export function BottomNavStatic() {
+  const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
+  return (
+    <nav aria-label="Dashboard" className="grid grid-cols-5">
+      {tabs.map(({ href, label, short, icon: Icon }) => (
+        <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500"><Icon aria-hidden className="h-5 w-5" />{short ?? label}</Link>
+      ))}
     </nav>
   );
 }

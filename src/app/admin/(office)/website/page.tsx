@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/admin/ui";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { mergeSite } from "@/lib/siteConfig";
@@ -30,7 +31,7 @@ export default function WebsitePage() {
   return (
     <>
       <PageHeader title="Website settings" subtitle="Change your contact details and the main wording on the website. Saving updates the site straight away." actions={<a href="/" target="_blank" rel="noreferrer" className={btn.secondary}>View website</a>} />
-      <Suspense fallback={<p>Loading…</p>}><Editor /></Suspense>
+      <Suspense fallback={<PageSkeleton />}><Editor /></Suspense>
     </>
   );
 }

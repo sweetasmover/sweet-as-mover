@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageSkeleton } from "@/components/admin/ui";
 import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
@@ -29,7 +30,8 @@ async function Month({ month, day }: { month: string; day?: string }) {
   const grid = monthGrid(month);
   const from = grid[0], to = addDays(grid[grid.length - 1], 1);
   const sb = await userClient();
-  const [{ data: bookings }, { data: res }] = await Promise.all([
+  const [, { data: bookings }, { data: res }] = await Promise.all([
+    requireOffice(),
     sb.from("bookings").select("id, reference, service, status, start_time, move_date, is_test, customers(full_name)")
       .gte("move_date", from).lt("move_date", to).not("status", "in", "(cancelled,expired)"),
     sb.from("reservations").select("kind, during, vehicles(name), staff(full_name)")
@@ -52,7 +54,6 @@ async function Month({ month, day }: { month: string; day?: string }) {
 }
 
 async function Calendar({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireOffice();
   const sp = await searchParams;
   if (sp.view === "month") return <Month month={/^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : monthOf(todayNZ())} day={sp.day} />;
   return <Week week={sp.week} />;
@@ -63,7 +64,8 @@ async function Week({ week }: { week?: string }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const end = addDays(start, 7);
   const sb = await userClient();
-  const [{ data: bookings }, { data: res }] = await Promise.all([
+  const [, { data: bookings }, { data: res }] = await Promise.all([
+    requireOffice(),
     sb.from("bookings").select("id, reference, service, status, start_time, move_date, is_test, customers(full_name)")
       .gte("move_date", start).lt("move_date", end).not("status", "in", "(cancelled,expired)").order("start_time"),
     sb.from("reservations").select("id, kind, during, booking_id, vehicles(name), staff(full_name), bookings(reference)")
@@ -125,7 +127,7 @@ const accent: Record<string, string> = { request: "border-blue-500", needs_revie
 export default function CalendarPage({ searchParams }: PageProps<"/admin/calendar">) {
   return (
     <>
-      <Suspense fallback={<p className="text-slate-500">Loading…</p>}><Calendar searchParams={searchParams as Promise<SP>} /></Suspense>
+      <Suspense fallback={<PageSkeleton />}><Calendar searchParams={searchParams as Promise<SP>} /></Suspense>
     </>
   );
 }
