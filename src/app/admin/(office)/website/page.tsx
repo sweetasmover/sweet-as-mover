@@ -3,6 +3,7 @@ import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { mergeSite } from "@/lib/siteConfig";
 import { WebsiteForm } from "./WebsiteForm";
+import { PageHeader, btn } from "@/components/admin/ui";
 
 const when = new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "medium", timeStyle: "short" });
 
@@ -28,8 +29,7 @@ async function Editor() {
 export default function WebsitePage() {
   return (
     <>
-      <h1 className="mb-2 text-3xl font-black">Website settings</h1>
-      <p className="mb-6 text-neutral-700">Change your contact details and the main wording on the website. Saving updates the site straight away. Prices are under Pricing.</p>
+      <PageHeader title="Website settings" subtitle="Change your contact details and the main wording on the website. Saving updates the site straight away." actions={<a href="/" target="_blank" rel="noreferrer" className={btn.secondary}>View website</a>} />
       <Suspense fallback={<p>Loading…</p>}><Editor /></Suspense>
     </>
   );

@@ -3,6 +3,7 @@ import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { mergePricing } from "@/lib/pricingConfig";
 import { PricingForm } from "./PricingForm";
+import { PageHeader } from "@/components/admin/ui";
 
 async function Editor() {
   const me = await requireOffice();
@@ -25,8 +26,7 @@ async function Editor() {
 export default function PricingPage() {
   return (
     <>
-      <h1 className="mb-2 text-3xl font-black">Pricing and service rates</h1>
-      <p className="mb-6 text-neutral-700">These are demo rates until you approve them for launch. Saving creates a new version; quotes already given don&apos;t change.</p>
+      <PageHeader title="Pricing and rates" subtitle="Demo rates until you approve them for launch. Saving creates a new version; quotes already given don't change." />
       <Suspense fallback={<p>Loading…</p>}><Editor /></Suspense>
     </>
   );

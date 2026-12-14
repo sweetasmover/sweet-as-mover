@@ -1,0 +1,57 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CalendarDays, ClipboardList, DollarSign, Globe, LayoutDashboard, Menu, Users } from "lucide-react";
+
+export const navItems = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/bookings", label: "Bookings", icon: ClipboardList },
+  { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/admin/team", label: "Team & trucks", short: "Team", icon: Users },
+  { href: "/admin/pricing", label: "Pricing", icon: DollarSign },
+  { href: "/admin/website", label: "Website", icon: Globe },
+];
+
+function useActive() {
+  const path = usePathname();
+  return (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(`${href}/`));
+}
+
+export function SideNav({ badges = {} }: { badges?: Record<string, number> }) {
+  const active = useActive();
+  return (
+    <nav aria-label="Dashboard" className="space-y-1">
+      {navItems.map(({ href, label, icon: Icon }) => {
+        const on = active(href);
+        return (
+          <Link key={href} href={href} aria-current={on ? "page" : undefined}
+            className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${on ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
+            <Icon aria-hidden className={`h-5 w-5 ${on ? "text-brand-yellow" : "text-slate-400 group-hover:text-slate-200"}`} />
+            <span className="flex-1">{label}</span>
+            {!!badges[href] && <span className="rounded-full bg-brand-orange px-2 py-0.5 text-xs font-bold text-brand-ink">{badges[href]}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function BottomNav({ badges = {} }: { badges?: Record<string, number> }) {
+  const active = useActive();
+  const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
+  const moreActive = ["/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
+  return (
+    <nav aria-label="Dashboard" className="grid grid-cols-5">
+      {tabs.map(({ href, label, short, icon: Icon }) => {
+        const on = href === "/admin/more" ? moreActive : active(href);
+        return (
+          <Link key={href} href={href} aria-current={on ? "page" : undefined}
+            className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-brand-blue" : "text-slate-500"}`}>
+            <Icon aria-hidden className="h-5 w-5" />{short ?? label}
+            {!!badges[href] && <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-brand-orange" aria-label={`${badges[href]} need attention`} />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

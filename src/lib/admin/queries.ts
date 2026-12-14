@@ -1,0 +1,29 @@
+import "server-only";
+import { userClient } from "@/lib/supabase/server";
+import { nzLocalToIso } from "./nzTime";
+import { addDays, type OvReservation } from "./overview";
+import type { ListBooking } from "@/components/admin/BookingsView";
+
+export const BOOKING_LIST_COLUMNS =
+  "id, reference, service, status, is_test, move_date, start_time, created_at, hold_expires_at, customers(full_name, phone, email), quote_versions(version, total_cents, kind), booking_stops(position, kind, address)";
+
+export async function loadBookings(limit = 500): Promise<ListBooking[]> {
+  const sb = await userClient();
+  const { data, error } = await sb.from("bookings").select(BOOKING_LIST_COLUMNS).order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error("Couldn't load bookings");
+  return (data ?? []) as unknown as ListBooking[];
+}
+
+export async function loadJobReservations(fromDate: string, days: number): Promise<OvReservation[]> {
+  const sb = await userClient();
+  const { data } = await sb.from("reservations").select("booking_id, kind, vehicles(name), staff(full_name)")
+    .is("released_at", null).eq("kind", "job")
+    .overlaps("during", `[${nzLocalToIso(`${fromDate}T00:00`)},${nzLocalToIso(`${addDays(fromDate, days)}T00:00`)})`);
+  return (data ?? []) as unknown as OvReservation[];
+}
+
+export async function countNeedsAction(): Promise<number> {
+  const sb = await userClient();
+  const { count } = await sb.from("bookings").select("id", { count: "exact", head: true }).in("status", ["request", "needs_review"]);
+  return count ?? 0;
+}

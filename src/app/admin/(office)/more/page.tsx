@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronRight, DollarSign, ExternalLink, Globe, KeyRound, LogOut } from "lucide-react";
+import { Card, PageHeader } from "@/components/admin/ui";
+import { signOut } from "../actions";
+
+export const metadata: Metadata = { title: "More", robots: { index: false } };
+const row = "flex items-center gap-3 px-4 py-3.5 text-slate-900 hover:bg-slate-50";
+
+export default function MorePage() {
+  return (
+    <>
+      <PageHeader title="More" />
+      <Card pad={false}>
+        <ul className="divide-y divide-slate-100">
+          <li><Link href="/admin/pricing" className={row}><DollarSign aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Pricing and rates</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
+          <li><Link href="/admin/website" className={row}><Globe aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Website settings</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
+          <li><a href="/" target="_blank" rel="noreferrer" className={row}><ExternalLink aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">View website</span></a></li>
+          <li><Link href="/admin/set-password" className={row}><KeyRound aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Change password</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
+          <li><form action={signOut}><button className={`${row} w-full text-left text-red-700`}><LogOut aria-hidden className="h-5 w-5" />Sign out</button></form></li>
+        </ul>
+      </Card>
+    </>
+  );
+}

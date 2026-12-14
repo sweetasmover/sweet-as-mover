@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { formatNZD } from "@/lib/settings";
 import { formatNZDate } from "@/lib/dates";
-import { ALL_STATUSES, serviceLabels, statusColors, statusLabels } from "@/lib/admin/labels";
+import { ALL_STATUSES, statusLabels } from "@/lib/admin/labels";
+import { AlertTriangle, ClipboardList, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
+import { Card, PageHeader, ServiceBadge, StatusBadge, TestBadge, btn, field } from "@/components/admin/ui";
 import { addNote, approveQuote, assignResources, releaseResources, updateStatus } from "../../actions";
 import { nzClock, parseRange, to24h } from "@/lib/admin/nzTime";
 
@@ -39,156 +40,191 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
   const startDefault = b.move_date ? `${b.move_date}T${to24h(b.start_time ?? "8:00 am")}` : "";
   const assigned = (res ?? []) as unknown as { id: string; during: string; vehicles: { name: string } | null; staff: { full_name: string } | null }[];
 
+  const tel = (b.customers?.phone ?? "").replace(/[^\d+]/g, "");
+  const notesAndEvents = [
+    ...b.booking_notes.map((n: { id: number; created_at: string; author_name: string; body: string }) => ({ at: n.created_at, k: `n${n.id}`, who: n.author_name, text: n.body, note: true })),
+    ...b.audit_events.map((ev: { id: number; created_at: string; event: string; data: Record<string, unknown>; simulated: boolean }) => ({
+      at: ev.created_at, k: `e${ev.id}`, who: ev.data?.by ? String(ev.data.by) : "System", note: false,
+      text: `${ev.event.replaceAll("_", " ")}${ev.data?.to ? `: ${statusLabels[String(ev.data.to)]}` : ""}${ev.simulated ? " (test)" : ""}`,
+    })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
+  const fact = (label: string, value: React.ReactNode) => (
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 font-semibold text-slate-900">{value}</p></div>
+  );
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-6">
-        <div>
-          <Link href="/admin" className="text-sm text-brand-blue underline">← All bookings</Link>
-          <h1 className="mt-2 font-mono text-3xl font-black">{b.reference}</h1>
-          <p className="mt-1">
-            <span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusColors[b.status]}`}>{statusLabels[b.status]}</span>
-            <span className="ml-2">{serviceLabels[b.service]}</span>
-            {b.is_test && <span className="ml-2 rounded bg-yellow-200 px-1 text-xs font-bold">TEST, NOT A REAL BOOKING</span>}
-          </p>
-        </div>
+    <>
+      <PageHeader back={{ href: "/admin/bookings", label: "Bookings" }}
+        title={b.customers?.full_name ?? b.reference}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{b.reference}</span><StatusBadge status={b.status} /><ServiceBadge service={b.service} />{b.is_test && <TestBadge />}<span className="text-slate-400">· received {nzTime(b.created_at)}</span></span>}
+        actions={<>
+          {tel && <a href={`tel:${tel}`} className={btn.secondary}><Phone aria-hidden className="h-4 w-4" />Call</a>}
+          {tel && <a href={`sms:${tel}`} className={btn.secondary}><MessageSquare aria-hidden className="h-4 w-4" />Text</a>}
+          {b.customers?.email && <a href={`mailto:${b.customers.email}?subject=${encodeURIComponent(`Your Sweet as Mover booking ${b.reference}`)}`} className={btn.secondary}><Mail aria-hidden className="h-4 w-4" />Email</a>}
+        </>} />
 
-        {b.review_reasons?.length > 0 && (
-          <section className="rounded-xl bg-amber-50 p-4">
-            <h2 className="font-bold">Needs checking</h2>
-            <ul className="list-disc pl-5 text-sm">{b.review_reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>
-          </section>
-        )}
-
-        <section className="rounded-xl border p-4">
-          <h2 className="text-lg font-bold">Customer</h2>
-          <p>{b.customers?.full_name}</p>
-          <p><a className="text-brand-blue underline" href={`tel:${b.customers?.phone}`}>{b.customers?.phone}</a> · <a className="text-brand-blue underline" href={`mailto:${b.customers?.email}`}>{b.customers?.email}</a></p>
-          {b.notes && <p className="mt-2 whitespace-pre-wrap rounded bg-neutral-50 p-2 text-sm"><strong>Customer notes:</strong> {b.notes}</p>}
-          {b.high_value_items && <p className="mt-2 whitespace-pre-wrap rounded bg-neutral-50 p-2 text-sm"><strong>High-value items:</strong> {b.high_value_items}</p>}
-        </section>
-
-        <section className="rounded-xl border p-4">
-          <h2 className="text-lg font-bold">Job</h2>
-          <p>{b.move_date ? formatNZDate(b.move_date) : "No date"}{b.start_time ? `, preferred start ${b.start_time}` : ""}{b.date_flexible ? " (flexible)" : ""}</p>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 text-sm sm:grid-cols-3">
-            {Object.entries(details).filter(([k]) => k !== "breakdown").map(([k, v]) => (
-              <div key={k}><dt className="text-neutral-600">{k}</dt><dd className="font-semibold">{String(v)}</dd></div>
-            ))}
-            {b.volume_m3 != null && <div><dt className="text-neutral-600">volume</dt><dd className="font-semibold">{b.volume_m3} m³</dd></div>}
-          </dl>
-          <ol className="mt-3 space-y-2">
-            {stops.map((s: Record<string, string | boolean | string[]>) => (
-              <li key={String(s.id)} className="rounded bg-neutral-50 p-2 text-sm">
-                <strong>{s.kind === "pickup" ? "Pickup" : s.kind === "dropoff" ? "Drop-off" : "Job address"}:</strong> {String(s.address)}
-                {s.property_type && <span className="block text-neutral-700">{String(s.property_type)} · stairs: {String(s.stairs)}{s.lift ? " (lift)" : ""} · walk: {String(s.walk_distance)} · {String(s.parking)}</span>}
-                {(s.flags as string[])?.length > 0 && <span className="block font-semibold text-amber-800">Flags: {(s.flags as string[]).join(", ")}</span>}
-              </li>
-            ))}
-          </ol>
-          {b.booking_items.length > 0 && (
-            <>
-              <h3 className="mt-4 font-bold">Items</h3>
-              <ul className="text-sm">{b.booking_items.map((i: { id: string; quantity: number; name: string; m3_each: number | null; dimensions_cm: string | null }) => (
-                <li key={i.id}>{i.quantity} × {i.name}{i.m3_each != null ? ` (${i.m3_each} m³ each)` : " (size unknown)"}{i.dimensions_cm ? ` [${i.dimensions_cm} cm]` : ""}</li>
-              ))}</ul>
-            </>
-          )}
-        </section>
-
-        <section className="rounded-xl border p-4">
-          <h2 className="text-lg font-bold">Price history</h2>
-          {quotes.map((q: { id: string; version: number; kind: string; lines: Line[]; total_cents: number | null; deposit_cents: number | null; created_at: string }) => (
-            <div key={q.id} className="mt-3 rounded bg-neutral-50 p-3 text-sm">
-              <p className="font-bold">Version {q.version}: {q.kind.replaceAll("_", " ")} · {q.total_cents != null ? formatNZD(q.total_cents) : "no price yet"}</p>
-              <ul>{q.lines.map((l) => <li key={l.label}>{l.label}: {l.cents != null ? formatNZD(l.cents) : "price on request"}{l.note ? ` (${l.note})` : ""}</li>)}</ul>
-              <p className="text-neutral-600">Deposit {formatNZD(q.deposit_cents)} · {nzTime(q.created_at)}</p>
-            </div>
-          ))}
-        </section>
-
-        <section className="rounded-xl border p-4">
-          <h2 className="text-lg font-bold">Notes and activity</h2>
-          <form action={addNote} className="mt-2 flex gap-2">
-            <input type="hidden" name="id" value={b.id} />
-            <input name="body" required aria-label="Add a note" placeholder="Add an internal note" className="flex-1 rounded-xl border-2 border-neutral-300 px-3 py-2" />
-            <button className="rounded-full bg-brand-blue px-4 py-2 font-bold text-white">Add</button>
-          </form>
-          <ul className="mt-3 space-y-2 text-sm">
-            {[...b.booking_notes.map((n: { id: number; created_at: string; author_name: string; body: string }) => ({ at: n.created_at, k: `n${n.id}`, text: `${n.author_name}: ${n.body}` })),
-              ...b.audit_events.map((e: { id: number; created_at: string; event: string; data: Record<string, unknown>; simulated: boolean }) => ({ at: e.created_at, k: `e${e.id}`, text: `${e.event.replaceAll("_", " ")}${e.data?.to ? ` → ${statusLabels[String(e.data.to)]}` : ""}${e.data?.by ? ` by ${String(e.data.by)}` : ""}${e.simulated ? " (test)" : ""}` }))]
-              .sort((x, y) => y.at.localeCompare(x.at))
-              .map((x) => <li key={x.k}><span className="text-neutral-500">{nzTime(x.at)}</span> {x.text}</li>)}
-          </ul>
-        </section>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {fact("Move date", b.move_date ? formatNZDate(b.move_date) : "Not set")}
+        {fact("Start", `${b.start_time ?? "TBC"}${b.date_flexible ? " (flexible)" : ""}`)}
+        {fact("Price", <>{latest?.total_cents != null ? formatNZD(latest.total_cents) : "Quote needed"}{latest?.kind === "fixed_provisional" && <span className="ml-1 text-xs font-medium text-amber-700">provisional</span>}</>)}
+        {fact("Deposit", latest?.deposit_cents != null ? `${formatNZD(latest.deposit_cents)} · ${b.payments.length ? "recorded" : "not paid"}` : "–")}
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-xl border-2 border-brand-blue p-4">
-          <p className="text-sm font-semibold uppercase text-brand-blue">Current price</p>
-          <p className="text-3xl font-black">{latest?.total_cents != null ? formatNZD(latest.total_cents) : "Quote needed"}</p>
-          <p className="text-sm">{latest?.kind.replaceAll("_", " ")}</p>
-          <p className="mt-2 text-sm">Payments recorded: {b.payments.length === 0 ? "none" : b.payments.map((p: { amount_cents: number; status: string }) => `${formatNZD(p.amount_cents)} (${p.status})`).join(", ")}</p>
-        </div>
-        <form action={updateStatus} className="space-y-2 rounded-xl border p-4">
-          <input type="hidden" name="id" value={b.id} />
-          <label className="block font-semibold" htmlFor="status">Change status</label>
-          <select id="status" name="status" defaultValue={b.status} className="w-full rounded-xl border-2 border-neutral-300 px-3 py-2">
-            {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
-          </select>
-          <button className="w-full rounded-full bg-brand-blue px-4 py-2 font-bold text-white">Save status</button>
-        </form>
-        <div className="space-y-2 rounded-xl border p-4">
-          <p className="font-semibold">Truck and crew</p>
-          {e === "clash" && <p role="alert" className="text-sm font-semibold text-red-700">Not saved: one of those is already booked or blocked at that time. Nothing was reserved.</p>}
-          {e === "assign" && <p role="alert" className="text-sm font-semibold text-red-700">Couldn&apos;t save the assignment.</p>}
-          {assigned.length > 0 ? (
-            <>
-              <ul className="text-sm">{assigned.map((r) => {
-                const m = parseRange(r.during);
-                return <li key={r.id}>{r.vehicles?.name ?? r.staff?.full_name}{m ? `: ${nzClock(m[0])} to ${nzClock(m[1])}` : ""}</li>;
-              })}</ul>
-              <form action={releaseResources}><input type="hidden" name="id" value={b.id} /><button className="text-sm text-red-700 underline">Release all</button></form>
-            </>
-          ) : <p className="text-sm text-neutral-600">Nothing assigned yet.</p>}
-          <form action={assignResources} className="space-y-2 border-t pt-2">
-            <input type="hidden" name="id" value={b.id} />
-            <label className="block text-sm">Start (Christchurch time)<input name="start" type="datetime-local" required defaultValue={startDefault} className="mt-1 w-full rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
-            <div className="flex gap-2">
-              <label className="block text-sm">Hours<input name="hours" type="number" step="0.25" min="0.25" defaultValue={hoursGuess} className="mt-1 w-20 rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
-              <label className="block text-sm">Buffer (min)<input name="buffer" type="number" step="5" min="0" defaultValue={30} className="mt-1 w-20 rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          {b.review_reasons?.length > 0 && (
+            <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div><p className="font-semibold text-amber-900">Check before confirming</p>
+                <ul className="mt-1 list-disc pl-5 text-sm text-amber-900">{b.review_reasons.map((r: string) => <li key={r}>{r}</li>)}</ul></div>
             </div>
-            {b.service !== "helpers" && (
-              <label className="block text-sm">Truck<select name="vehicle" className="mt-1 w-full rounded-lg border-2 border-neutral-300 px-2 py-1"><option value="">No truck</option>{vehicles?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-            )}
-            <fieldset className="text-sm"><legend>Crew</legend>
-              {staff?.filter((s) => ["driver", "contractor", "owner", "admin", "office"].includes(s.role)).map((s) => (
-                <label key={s.id} className="flex items-center gap-2"><input type="checkbox" name="staff" value={s.id} /> {s.full_name} <span className="text-neutral-500">({s.role})</span></label>
+          )}
+
+          <Card title="Route" icon={MapPin}>
+            <ol className="relative space-y-4 border-l-2 border-dashed border-slate-200 pl-6">
+              {stops.map((s: Record<string, string | boolean | string[]>, i: number) => (
+                <li key={String(s.id)} className="relative">
+                  <span aria-hidden className={`absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${s.kind === "dropoff" ? "bg-brand-orange" : "bg-brand-blue"}`} />
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.kind === "pickup" ? `Pickup${stops.length > 2 ? ` ${i + 1}` : ""}` : s.kind === "dropoff" ? "Drop-off" : "Job address"}</p>
+                  <p className="font-medium text-slate-900">{String(s.address)}</p>
+                  {s.property_type && <p className="text-sm text-slate-600">{String(s.property_type)} · stairs: {String(s.stairs)}{s.lift ? " (lift)" : ""} · walk: {String(s.walk_distance)} · parking: {String(s.parking)}</p>}
+                  {(s.flags as string[])?.length > 0 && <p className="mt-1 flex flex-wrap gap-1">{(s.flags as string[]).map((f) => <span key={f} className="rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800">{f}</span>)}</p>}
+                </li>
               ))}
-            </fieldset>
-            <button className="w-full rounded-full bg-brand-blue px-4 py-2 font-bold text-white">Reserve</button>
-          </form>
+            </ol>
+          </Card>
+
+          <Card title="Job details" icon={ClipboardList}>
+            <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+              {Object.entries(details).filter(([k]) => k !== "breakdown").map(([k, v]) => (
+                <div key={k}><dt className="text-slate-500">{humanKey(k)}</dt><dd className="font-semibold text-slate-900">{humanVal(v)}</dd></div>
+              ))}
+              {b.volume_m3 != null && <div><dt className="text-slate-500">Volume</dt><dd className="font-semibold text-slate-900">{b.volume_m3} m³</dd></div>}
+              <div><dt className="text-slate-500">Source</dt><dd className="font-semibold capitalize text-slate-900">{b.source}</dd></div>
+            </dl>
+            {(b.notes || b.high_value_items) && (
+              <div className="mt-4 space-y-2">
+                {b.notes && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm"><span className="font-semibold">Customer notes: </span>{b.notes}</p>}
+                {b.high_value_items && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm"><span className="font-semibold">High-value items: </span>{b.high_value_items}</p>}
+              </div>
+            )}
+            {b.booking_items.length > 0 && (
+              <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2 font-medium">Item</th><th className="px-3 py-2 font-medium">Qty</th><th className="px-3 py-2 font-medium">Size</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {b.booking_items.map((i: { id: string; quantity: number; name: string; m3_each: number | null; dimensions_cm: string | null }) => (
+                      <tr key={i.id}><td className="px-3 py-2">{i.name}{i.dimensions_cm ? <span className="block text-xs text-slate-500">{i.dimensions_cm} cm</span> : null}</td><td className="px-3 py-2">{i.quantity}</td><td className="px-3 py-2">{i.m3_each != null ? `${i.m3_each} m³ each` : <span className="text-amber-700">Unknown</span>}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Price history" icon={Receipt}>
+            <ol className="space-y-3">
+              {quotes.map((q: { id: string; version: number; kind: string; lines: Line[]; total_cents: number | null; deposit_cents: number | null; created_at: string }, i: number) => (
+                <li key={q.id} className={`rounded-lg border p-3 text-sm ${i === 0 ? "border-brand-blue/30 bg-sky-50/50" : "border-slate-200"}`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-semibold text-slate-900">Version {q.version} · <span className="capitalize">{q.kind.replaceAll("_", " ")}</span>{i === 0 && <span className="ml-2 rounded bg-brand-blue px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Current</span>}</p>
+                    <p className="text-base font-bold text-slate-900">{q.total_cents != null ? formatNZD(q.total_cents) : "No price yet"}</p>
+                  </div>
+                  <ul className="mt-2 space-y-0.5 text-slate-700">{q.lines.map((l) => <li key={l.label} className="flex justify-between gap-4"><span>{l.label}{l.note ? <span className="text-slate-500"> ({l.note})</span> : null}</span><span>{l.cents != null ? formatNZD(l.cents) : "on request"}</span></li>)}</ul>
+                  <p className="mt-2 text-xs text-slate-500">Deposit {formatNZD(q.deposit_cents)} · {nzTime(q.created_at)}</p>
+                </li>
+              ))}
+            </ol>
+          </Card>
+
+          <Card title="Notes and activity" icon={MessageSquare}>
+            <form action={addNote} className="flex gap-2">
+              <input type="hidden" name="id" value={b.id} />
+              <input name="body" required aria-label="Add a note" placeholder="Add an internal note (customers never see these)" className={field} />
+              <button className={btn.primary}>Add</button>
+            </form>
+            <ul className="mt-4 space-y-3">
+              {notesAndEvents.map((x) => (
+                <li key={x.k} className="flex gap-3 text-sm">
+                  <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.note ? "bg-brand-orange" : "bg-slate-300"}`} />
+                  <div><p className={x.note ? "text-slate-900" : "capitalize text-slate-600"}>{x.text}</p><p className="text-xs text-slate-500">{x.who} · {nzTime(x.at)}</p></div>
+                </li>
+              ))}
+              {notesAndEvents.length === 0 && <li className="text-sm text-slate-500">No notes yet.</li>}
+            </ul>
+          </Card>
         </div>
-        {b.service !== "helpers" && (
-          <form action={approveQuote} className="space-y-2 rounded-xl border p-4">
-            <input type="hidden" name="id" value={b.id} />
-            <p className="font-semibold">Approve a fixed price</p>
-            <label className="block text-sm" htmlFor="total">Total (NZD)</label>
-            <input id="total" name="total" type="number" min="1" step="0.01" required defaultValue={latest?.total_cents != null ? latest.total_cents / 100 : undefined}
-              className="w-full rounded-xl border-2 border-neutral-300 px-3 py-2" />
-            <label className="block text-sm" htmlFor="reason">Reason for any change</label>
-            <input id="reason" name="reason" className="w-full rounded-xl border-2 border-neutral-300 px-3 py-2" />
-            <button className="w-full rounded-full bg-brand-orange px-4 py-2 font-bold">Approve as new version</button>
-            <p className="text-xs text-neutral-600">Earlier versions stay in the history. No email is sent yet.</p>
-          </form>
-        )}
-      </aside>
-    </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <Card title="Status">
+            <form action={updateStatus} className="space-y-3">
+              <input type="hidden" name="id" value={b.id} />
+              <label className="sr-only" htmlFor="status">Status</label>
+              <select id="status" name="status" defaultValue={b.status} className={field}>
+                {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
+              </select>
+              <button className={`${btn.primary} w-full`}>Update status</button>
+            </form>
+          </Card>
+
+          <Card title="Truck and crew" icon={Truck}>
+            {e === "clash" && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-sm font-medium text-red-700">Not saved: one of those is already booked or blocked at that time. Nothing was reserved.</p>}
+            {e === "assign" && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-sm font-medium text-red-700">Couldn&apos;t save the assignment.</p>}
+            {assigned.length > 0 ? (
+              <div className="mb-3">
+                <ul className="space-y-1.5 text-sm">{assigned.map((r) => {
+                  const m = parseRange(r.during);
+                  return <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2"><span className="font-medium text-emerald-900">{r.vehicles?.name ?? r.staff?.full_name}</span><span className="text-xs text-emerald-800">{m ? `${nzClock(m[0])} to ${nzClock(m[1])}` : ""}</span></li>;
+                })}</ul>
+                <form action={releaseResources} className="mt-2"><input type="hidden" name="id" value={b.id} /><button className={btn.danger}>Release all</button></form>
+              </div>
+            ) : <p className="mb-3 rounded-lg bg-slate-50 p-2 text-sm text-slate-600">Nothing assigned yet.</p>}
+            <form action={assignResources} className="space-y-3 border-t border-slate-100 pt-3">
+              <input type="hidden" name="id" value={b.id} />
+              <label className="block text-sm font-medium text-slate-700">Start (Christchurch time)<input name="start" type="datetime-local" required defaultValue={startDefault} className={`${field} mt-1`} /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-sm font-medium text-slate-700">Hours<input name="hours" type="number" step="0.25" min="0.25" defaultValue={hoursGuess} className={`${field} mt-1`} /></label>
+                <label className="block text-sm font-medium text-slate-700">Buffer (min)<input name="buffer" type="number" step="5" min="0" defaultValue={30} className={`${field} mt-1`} /></label>
+              </div>
+              {b.service !== "helpers" && (
+                <label className="block text-sm font-medium text-slate-700">Truck<select name="vehicle" className={`${field} mt-1`}><option value="">No truck</option>{vehicles?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+              )}
+              <fieldset className="text-sm"><legend className="font-medium text-slate-700">Crew</legend>
+                <div className="mt-1 space-y-1">
+                  {staff?.filter((s) => ["driver", "contractor", "owner", "admin", "office"].includes(s.role)).map((s) => (
+                    <label key={s.id} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50"><input type="checkbox" name="staff" value={s.id} className="h-4 w-4 accent-brand-blue" /> {s.full_name} <span className="text-xs capitalize text-slate-500">{s.role}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+              <button className={`${btn.primary} w-full`}>Reserve</button>
+            </form>
+          </Card>
+
+          {b.service !== "helpers" && (
+            <Card title="Approve a fixed price">
+              <form action={approveQuote} className="space-y-3">
+                <input type="hidden" name="id" value={b.id} />
+                <label className="block text-sm font-medium text-slate-700" htmlFor="total">Total (NZD)</label>
+                <input id="total" name="total" type="number" min="1" step="0.01" required defaultValue={latest?.total_cents != null ? latest.total_cents / 100 : undefined} className={field} />
+                <label className="block text-sm font-medium text-slate-700" htmlFor="reason">Reason for any change</label>
+                <input id="reason" name="reason" className={field} />
+                <button className={`${btn.accent} w-full`}>Approve as new version</button>
+                <p className="text-xs text-slate-500">Earlier versions stay in the history. No email is sent yet.</p>
+              </form>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </>
   );
 }
 
+const humanKey = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const humanVal = (v: unknown) => (typeof v === "boolean" ? (v ? "Yes" : "No") : v == null || v === "" ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
 export default function BookingPage({ params, searchParams }: PageProps<"/admin/bookings/[ref]">) {
   return (
-    <Suspense fallback={<p>Loading…</p>}>
+    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
       <Detail params={params} searchParams={searchParams as Promise<{ e?: string }>} />
     </Suspense>
   );
