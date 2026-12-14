@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/ComingSoon";
-export const metadata: Metadata = { title: "Helper hire" };
+import { HelperForm } from "./HelperForm";
+export const metadata: Metadata = { title: "Helper Hire" };
 export default function HelpersPage() {
-  return <ComingSoon title="Helper hire" />;
+  return <HelperForm />;
 }

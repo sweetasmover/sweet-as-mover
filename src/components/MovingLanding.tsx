@@ -11,7 +11,7 @@ type Card = {
   cta: string;
 };
 
-const hourlyRate = formatNZD(settings.hourly.standardTwoMoversCentsPerHour);
+const hourlyRate = formatNZD(settings.hourly.rates.standard[2]);
 const helperRate = settings.helpers.perHelperCentsPerHour;
 
 const cards: Card[] = [

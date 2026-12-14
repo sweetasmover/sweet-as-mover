@@ -1,0 +1,154 @@
+"use client";
+import { useState } from "react";
+import { hourlyEstimate, type HourlyInput } from "@/lib/pricing";
+import { formatNZD, settings } from "@/lib/settings";
+import { formatNZDate } from "@/lib/dates";
+import { usePersistentState } from "@/lib/usePersistentState";
+import { Choice, Counter, HoursPicker, Section, TextField, Toggle } from "@/components/form/Fields";
+import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
+import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
+import { StopsEditor, newStop, type Stop } from "@/components/form/StopsEditor";
+import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
+import { Submitted, makeReference } from "@/components/form/Submitted";
+
+type State = HourlyInput & {
+  bedrooms: number;
+  hoursTouched: boolean;
+  stops: Stop[];
+  when: When;
+  contact: Contact;
+  highValue: string;
+  termsAccepted: boolean;
+};
+
+const cfg = settings.hourly;
+const initial: State = {
+  tier: "standard", movers: 2, bedrooms: 2, hours: cfg.suggestedHoursByBedrooms[2], hoursTouched: false,
+  packing: false, packers: 1, packingHours: 2, supplies: false,
+  stops: [newStop("pickup"), newStop("dropoff")], when: emptyWhen, contact: emptyContact, highValue: "", termsAccepted: false,
+};
+
+const bedroomOptions = [
+  { value: 0, label: "Studio or a few items" }, { value: 1, label: "1 bedroom" }, { value: 2, label: "2 bedrooms" },
+  { value: 3, label: "3 bedrooms" }, { value: 4, label: "4 bedrooms" }, { value: 5, label: "5+ bedrooms" },
+];
+
+export function HourlyForm() {
+  const [s, setS] = usePersistentState<State>("sam-hourly-v1", initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
+  const [done, setDone] = useState<string | null>(null);
+  const est = hourlyEstimate(s);
+  const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
+  const rateFor = (tier: State["tier"]) => cfg.rates[tier][s.movers];
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const err: Record<string, string> = { ...validateContact(s.contact) } as Record<string, string>;
+    const w = validateWhen(s.when);
+    if (w) err.date = w;
+    if (!s.termsAccepted) err.terms = "Please confirm you've read how hourly pricing works.";
+    const se: Record<number, string> = {};
+    s.stops.forEach((st, i) => { if (!st.address.trim()) se[i] = "Please enter this address."; });
+    setErrors(err);
+    setStopErrors(se);
+    if (Object.keys(err).length || Object.keys(se).length) {
+      setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus(), 0);
+      return;
+    }
+    setDone(makeReference("R"));
+  }
+
+  if (done)
+    return (
+      <Submitted reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
+        onReset={() => { setS(initial); setDone(null); }}>
+        <p>{s.tier === "premium" ? "Premium" : "Standard"}: truck and {s.movers} movers, about {s.hours} hours.</p>
+        <p>{formatNZDate(s.when.date)} at {s.when.time}.</p>
+        <p>{s.stops.map((x) => x.address).join(" → ")}</p>
+        <p className="text-xl font-black">{est.needsQuote ? "We'll confirm your price" : `Estimated total ${formatNZD(est.totalCents)}`}</p>
+      </Submitted>
+    );
+
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto grid max-w-6xl gap-6 px-4 pb-28 pt-8 lg:grid-cols-[1fr_360px] lg:pb-12">
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-3xl font-black md:text-4xl">Hourly Rate</h1>
+          <p className="mt-2 text-neutral-700">Truck and movers included, billed by the hour from our yard and back. Best for full house and office moves.</p>
+        </header>
+
+        <Section title="Choose your crew" step={1}>
+          <Choice label="Service level" value={s.tier} onChange={set("tier")} options={[
+            { value: "standard", label: "Standard", hint: rateFor("standard") ? `${formatNZD(rateFor("standard"))}/hour with ${s.movers} movers` : "Price on request" },
+            { value: "premium", label: "Premium", hint: rateFor("premium") ? `${formatNZD(rateFor("premium"))}/hour with ${s.movers} movers` : "Price on request" },
+          ]} />
+          <Counter label="Movers" value={s.movers} min={1} max={4} onChange={(v) => set("movers")(v as State["movers"])}
+            hint="Two movers suit most homes. Pick more for big or tricky moves." />
+          <Choice label="Size of your move" value={s.bedrooms} options={bedroomOptions}
+            onChange={(b) => setS({ ...s, bedrooms: b, hours: s.hoursTouched ? s.hours : cfg.suggestedHoursByBedrooms[b] })} />
+          <HoursPicker label="Estimated hours" value={s.hours} min={cfg.minimumHours} step={cfg.incrementMinutes / 60}
+            onChange={(h) => setS({ ...s, hours: h, hoursTouched: true })}
+            hint={`Suggested for your move size: about ${cfg.suggestedHoursByBedrooms[s.bedrooms]} hours (an example, not a promise). Adjust if you know better.`} />
+        </Section>
+
+        <Section title="Packing (optional)" step={2}>
+          <Toggle label="Add packing service" checked={s.packing} onChange={set("packing")}
+            hint={`${formatNZD(cfg.packingPerPackerCentsPerHour)} per packer per hour`} />
+          {s.packing && (
+            <>
+              <Counter label="Packers" value={s.packers} min={1} max={4} onChange={set("packers")} />
+              <HoursPicker label="Packing hours" value={s.packingHours} min={cfg.minimumHours} step={cfg.incrementMinutes / 60} onChange={set("packingHours")} />
+              <Toggle label="Add packing supplies (boxes, tape, wrap)" hint="Price on request" checked={s.supplies} onChange={set("supplies")} />
+            </>
+          )}
+        </Section>
+
+        <Section title="How hourly pricing works" step={3}>
+          <ul className="list-disc space-y-1 pl-5 text-neutral-800">
+            <li>Time runs from when the truck leaves our yard until it&apos;s back, so return travel is counted once.</li>
+            <li>{cfg.minimumHours}-hour minimum, then {cfg.incrementMinutes}-minute increments.</li>
+            <li>The hours above are an estimate. Your final bill is based on the actual time taken.</li>
+            <li>Waiting time, extra stops and tricky access can add time.</li>
+          </ul>
+          <Toggle label="I understand how hourly pricing works" checked={s.termsAccepted} onChange={set("termsAccepted")} />
+          {errors.terms && <p className="text-sm font-semibold text-red-700">{errors.terms}</p>}
+        </Section>
+
+        <Section title="Addresses" step={4}>
+          <StopsEditor stops={s.stops} onChange={set("stops")} errors={stopErrors} />
+        </Section>
+
+        <Section title="Date and time" step={5}>
+          <WhenFields value={s.when} onChange={set("when")} error={errors.date} />
+        </Section>
+
+        <Section title="Your details" step={6}>
+          <ContactFields value={s.contact} onChange={set("contact")} errors={errors} />
+          <TextField label="High-value or fragile items" value={s.highValue} onChange={set("highValue")} multiline
+            hint="For example a piano, artwork or antiques. We'll talk to you about how best to move them." />
+        </Section>
+
+        <div className="rounded-2xl border-2 border-neutral-200 p-5">
+          {est.needsQuote ? (
+            <p className="text-lg">Some options you picked don&apos;t have a set price yet, so we&apos;ll confirm the price with you.</p>
+          ) : (
+            <>
+              <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
+              <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({settings.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
+            </>
+          )}
+          <button type="submit" className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow">
+            {est.needsQuote ? "Request a quote" : "Request this booking"}
+          </button>
+        </div>
+      </div>
+
+      <div id="price" className="lg:sticky lg:top-24 lg:self-start">
+        <PriceSummary title="Hourly estimate" estimate={est} ready
+          inclusions={["Truck and movers included", "Loading, transport and unloading", "Charged on actual time taken"]} />
+      </div>
+      <MobilePriceBar estimate={est} ready targetId="price" />
+    </form>
+  );
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/ComingSoon";
-export const metadata: Metadata = { title: "Hourly rate booking" };
+import { HourlyForm } from "./HourlyForm";
+export const metadata: Metadata = { title: "Hourly Rate" };
 export default function HourlyPage() {
-  return <ComingSoon title="Hourly rate booking" />;
+  return <HourlyForm />;
 }
