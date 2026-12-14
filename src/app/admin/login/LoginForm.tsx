@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { browserClient } from "@/lib/supabase/browser";
 import { hasSupabase } from "@/lib/supabase/env";
@@ -21,8 +22,10 @@ export function LoginForm({ notice }: { notice?: string }) {
   }
 
   return (
-    <form onSubmit={send} className="mx-auto mt-12 max-w-md space-y-4 rounded-2xl border-2 border-neutral-200 p-6">
-      <h1 className="text-2xl font-black">Staff sign in</h1>
+    <div className="px-4 pt-[max(2rem,env(safe-area-inset-top))]">
+    <form onSubmit={send} className="mx-auto mt-6 max-w-md space-y-4 rounded-2xl border-2 border-neutral-200 bg-white p-6 shadow-sm">
+      <Image src="/icons/admin-192.png" alt="Sweet as Mover" width={72} height={72} className="mx-auto h-18 w-18 rounded-2xl" priority />
+      <h1 className="text-center text-2xl font-black">SAM Office sign in</h1>
       {notice && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{notice}</p>}
       {!ready ? (
         <p>The database isn&apos;t connected to this website yet.</p>
@@ -39,5 +42,11 @@ export function LoginForm({ notice }: { notice?: string }) {
         </>
       )}
     </form>
+    <details className="mx-auto mt-4 max-w-md rounded-xl bg-white p-4 text-sm shadow-sm">
+      <summary className="cursor-pointer font-semibold">Add SAM Office to your phone&apos;s home screen</summary>
+      <p className="mt-2"><strong>iPhone (Safari):</strong> tap the Share button, then <em>Add to Home Screen</em>.</p>
+      <p className="mt-1"><strong>Android (Chrome):</strong> tap the ⋮ menu, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
+    </details>
+    </div>
   );
 }
