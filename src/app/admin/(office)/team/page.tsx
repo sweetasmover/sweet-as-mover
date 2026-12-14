@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/admin/ui";
-import { addBlock, addStaff, addVehicle, approveStaff, declineStaff, toggleStaff } from "./actions";
+import { AddStaffForm } from "./AddStaffForm";
+import { addBlock, addVehicle, approveStaff, declineStaff, toggleStaff } from "./actions";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm";
 
@@ -65,17 +66,7 @@ async function Team() {
             ))}
           </tbody>
         </table>
-        {canEdit && (
-          <form action={addStaff} className="mt-3 flex flex-wrap items-end gap-2">
-            <input name="full_name" required placeholder="Full name" aria-label="Full name" className={input} />
-            <input name="email" type="email" placeholder="Email" aria-label="Email" className={input} />
-            <input name="phone" placeholder="Phone" aria-label="Phone" className={input} />
-            <select name="role" aria-label="Role" className={input} defaultValue="driver">
-              <option value="driver">Driver</option><option value="contractor">Contractor</option><option value="office">Office</option><option value="admin">Admin</option><option value="owner">Owner</option>
-            </select>
-            <button className="rounded-lg bg-brand-blue px-4 py-1.5 font-bold text-white">Add person</button>
-          </form>
-        )}
+        {canEdit && <AddStaffForm />}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

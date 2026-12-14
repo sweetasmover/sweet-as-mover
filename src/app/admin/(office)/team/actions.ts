@@ -11,17 +11,24 @@ const ownerOrAdmin = async () => {
   return me;
 };
 
-export async function addStaff(f: FormData) {
+export type AddState = { ok?: string; error?: string };
+
+export async function addStaff(_: AddState, f: FormData): Promise<AddState> {
   await ownerOrAdmin();
-  const data = z.object({
+  const parsed = z.object({
     full_name: z.string().trim().min(1).max(120),
     email: z.string().trim().toLowerCase().email().max(200).or(z.literal("")),
     phone: z.string().trim().max(40),
     role: z.enum(["owner", "admin", "office", "driver", "contractor"]),
-  }).parse(Object.fromEntries(f));
+  }).safeParse(Object.fromEntries(f));
+  if (!parsed.success) return { error: "Please check the name, email and role." };
+  const data = parsed.data;
   const sb = await userClient();
-  await sb.from("staff").insert({ ...data, email: data.email || null });
+  const { error } = await sb.from("staff").insert({ ...data, email: data.email || null });
+  if (error?.code === "23505") return { error: `${data.email} is already on your team.` };
+  if (error) return { error: "Couldn't add that person. Please try again." };
   revalidatePath("/admin/team");
+  return { ok: `${data.full_name} added.` };
 }
 
 export async function toggleStaff(f: FormData) {
