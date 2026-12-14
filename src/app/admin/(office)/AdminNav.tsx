@@ -7,6 +7,7 @@ const items = [
   { href: "/admin/calendar", label: "Calendar", icon: "📅" },
   { href: "/admin/team", label: "Team", icon: "🚚" },
   { href: "/admin/pricing", label: "Pricing", icon: "💲" },
+  { href: "/admin/website", label: "Website", icon: "🌐" },
 ];
 
 export function AdminNav({ variant }: { variant: "top" | "bottom" }) {
@@ -22,7 +23,7 @@ export function AdminNav({ variant }: { variant: "top" | "bottom" }) {
       </nav>
     );
   return (
-    <nav aria-label="Admin" className="grid grid-cols-4">
+    <nav aria-label="Admin" className="grid grid-cols-5">
       {items.map((i) => (
         <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
           className={`flex flex-col items-center py-2 text-xs font-semibold ${active(i.href) ? "text-brand-blue" : "text-neutral-600"}`}>

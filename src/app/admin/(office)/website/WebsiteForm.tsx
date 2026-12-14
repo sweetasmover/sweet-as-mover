@@ -1,0 +1,56 @@
+"use client";
+import { useActionState } from "react";
+import { SITE_LIMITS, type SiteConfig } from "@/lib/siteConfig";
+import { saveSite, type SaveState } from "./actions";
+
+function F({ name, label, def, hint, long, type = "text" }: { name: keyof SiteConfig | "note"; label: string; def: string; hint?: string; long?: boolean; type?: string }) {
+  const max = name === "note" ? 300 : SITE_LIMITS[name];
+  const cls = "mt-1 block w-full rounded-lg border-2 border-neutral-300 px-3 py-2 text-base";
+  return (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      {long ? <textarea name={name} defaultValue={def} maxLength={max} rows={3} className={cls} />
+        : <input name={name} defaultValue={def} maxLength={max} type={type} className={cls} />}
+      {hint && <span className="mt-1 block text-xs text-neutral-600">{hint}</span>}
+    </label>
+  );
+}
+
+export function WebsiteForm({ cfg, canEdit }: { cfg: SiteConfig; canEdit: boolean }) {
+  const [state, action, pending] = useActionState<SaveState, FormData>(saveSite, {});
+  return (
+    <form action={action} className="space-y-6">
+      <fieldset disabled={!canEdit || pending} className="space-y-6">
+        <section className="space-y-4 rounded-xl border bg-white p-4">
+          <h2 className="text-lg font-bold">Contact details</h2>
+          <p className="text-sm text-neutral-600">Shown in the footer of every page and on the Contact page.</p>
+          <F name="phone" label="Phone" def={cfg.phone} type="tel" />
+          <F name="email" label="Email" def={cfg.email} type="email" />
+          <F name="address" label="Address" def={cfg.address} />
+          <F name="hours" label="Opening hours (optional)" def={cfg.hours} long hint="For example: Mon to Sat, 7 am to 6 pm. Leave blank to hide." />
+        </section>
+        <section className="space-y-4 rounded-xl border bg-white p-4">
+          <h2 className="text-lg font-bold">Homepage</h2>
+          <F name="heroHeading" label="Main heading" def={cfg.heroHeading} />
+          <F name="heroHighlight" label="Heading highlight (yellow, optional)" def={cfg.heroHighlight} hint="Shown straight after the main heading." />
+          <F name="heroIntro" label="Intro text" def={cfg.heroIntro} long />
+        </section>
+        <section className="space-y-4 rounded-xl border bg-white p-4">
+          <h2 className="text-lg font-bold">Other wording</h2>
+          <F name="footerTagline" label="Footer tagline" def={cfg.footerTagline} long />
+          <F name="contactIntro" label="Contact page intro" def={cfg.contactIntro} long />
+          <F name="announcement" label="Announcement banner (optional)" def={cfg.announcement} long
+            hint="A short message across the top of every page, such as holiday hours. Leave blank to hide." />
+        </section>
+        <F name="note" label="What changed? (optional, for your records)" def="" />
+        {canEdit ? (
+          <button type="submit" className="w-full rounded-full bg-brand-blue px-6 py-3 font-bold text-white disabled:opacity-60 sm:w-auto">
+            {pending ? "Saving…" : "Save and update website"}
+          </button>
+        ) : <p className="text-sm text-neutral-600">Only the owner or an admin can change these.</p>}
+      </fieldset>
+      {state.ok && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 font-semibold text-green-800">Saved. The website now shows the new details.</p>}
+      {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{state.error}</p>}
+    </form>
+  );
+}

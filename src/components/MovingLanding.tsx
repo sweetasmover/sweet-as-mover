@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatNZD } from "@/lib/settings";
 import { getPricing } from "@/lib/getPricing";
+import { getSite } from "@/lib/getSite";
 import type { PricingConfig } from "@/lib/pricingConfig";
 
 type Card = {
@@ -65,17 +66,18 @@ const otherEnquiries = [
 ];
 
 export async function MovingLanding() {
-  const cards = buildCards(await getPricing());
+  const [pricing, site] = await Promise.all([getPricing(), getSite()]);
+  const cards = buildCards(pricing);
   return (
     <>
       <section className="relative overflow-hidden bg-brand-blue text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:py-16">
           <div>
             <h1 className="text-4xl font-black leading-tight tracking-tight md:text-5xl">
-              Moving day, <span className="text-brand-yellow">sweet as.</span>
+              {site.heroHeading}{site.heroHighlight && <> <span className="text-brand-yellow">{site.heroHighlight}</span></>}
             </h1>
             <p className="mt-4 text-lg text-blue-50">
-              Christchurch movers you can book in minutes. Pick how you&apos;d like to book below.
+              {site.heroIntro}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#booking-options" className="rounded-full bg-brand-orange px-6 py-3 text-lg font-bold text-brand-ink shadow hover:bg-brand-yellow">
