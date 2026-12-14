@@ -7,7 +7,8 @@ import { userClient } from "@/lib/supabase/server";
 import { formatNZD } from "@/lib/settings";
 import { formatNZDate } from "@/lib/dates";
 import { ALL_STATUSES, serviceLabels, statusColors, statusLabels } from "@/lib/admin/labels";
-import { addNote, approveQuote, updateStatus } from "../../actions";
+import { addNote, approveQuote, assignResources, releaseResources, updateStatus } from "../../actions";
+import { nzClock, parseRange, to24h } from "@/lib/admin/nzTime";
 
 export const metadata: Metadata = { title: "Booking", robots: { index: false } };
 
@@ -16,9 +17,10 @@ const nzTime = (iso: string) =>
 
 type Line = { label: string; cents: number | null; note?: string };
 
-async function Detail({ params }: { params: Promise<{ ref: string }> }) {
+async function Detail({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ e?: string }> }) {
   await requireOffice();
   const { ref } = await params;
+  const { e } = await searchParams;
   const sb = await userClient();
   const { data: b } = await sb.from("bookings")
     .select("*, customers(*), booking_stops(*), booking_items(*), quote_versions(*), booking_notes(*), audit_events(*), payments(*)")
@@ -28,6 +30,14 @@ async function Detail({ params }: { params: Promise<{ ref: string }> }) {
   const quotes = [...b.quote_versions].sort((x: { version: number }, y: { version: number }) => y.version - x.version);
   const latest = quotes[0];
   const details = b.details as Record<string, unknown>;
+  const [{ data: vehicles }, { data: staff }, { data: res }] = await Promise.all([
+    sb.from("vehicles").select("id, name").eq("active", true).order("name"),
+    sb.from("staff").select("id, full_name, role").eq("active", true).order("full_name"),
+    sb.from("reservations").select("id, during, vehicles(name), staff(full_name)").eq("booking_id", b.id).is("released_at", null),
+  ]);
+  const hoursGuess = Number(details.hours ?? details.hoursEstimate ?? 3);
+  const startDefault = b.move_date ? `${b.move_date}T${to24h(b.start_time ?? "8:00 am")}` : "";
+  const assigned = (res ?? []) as unknown as { id: string; during: string; vehicles: { name: string } | null; staff: { full_name: string } | null }[];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -127,6 +137,37 @@ async function Detail({ params }: { params: Promise<{ ref: string }> }) {
           </select>
           <button className="w-full rounded-full bg-brand-blue px-4 py-2 font-bold text-white">Save status</button>
         </form>
+        <div className="space-y-2 rounded-xl border p-4">
+          <p className="font-semibold">Truck and crew</p>
+          {e === "clash" && <p role="alert" className="text-sm font-semibold text-red-700">Not saved: one of those is already booked or blocked at that time. Nothing was reserved.</p>}
+          {e === "assign" && <p role="alert" className="text-sm font-semibold text-red-700">Couldn&apos;t save the assignment.</p>}
+          {assigned.length > 0 ? (
+            <>
+              <ul className="text-sm">{assigned.map((r) => {
+                const m = parseRange(r.during);
+                return <li key={r.id}>{r.vehicles?.name ?? r.staff?.full_name}{m ? `: ${nzClock(m[0])} to ${nzClock(m[1])}` : ""}</li>;
+              })}</ul>
+              <form action={releaseResources}><input type="hidden" name="id" value={b.id} /><button className="text-sm text-red-700 underline">Release all</button></form>
+            </>
+          ) : <p className="text-sm text-neutral-600">Nothing assigned yet.</p>}
+          <form action={assignResources} className="space-y-2 border-t pt-2">
+            <input type="hidden" name="id" value={b.id} />
+            <label className="block text-sm">Start (Christchurch time)<input name="start" type="datetime-local" required defaultValue={startDefault} className="mt-1 w-full rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
+            <div className="flex gap-2">
+              <label className="block text-sm">Hours<input name="hours" type="number" step="0.25" min="0.25" defaultValue={hoursGuess} className="mt-1 w-20 rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
+              <label className="block text-sm">Buffer (min)<input name="buffer" type="number" step="5" min="0" defaultValue={30} className="mt-1 w-20 rounded-lg border-2 border-neutral-300 px-2 py-1" /></label>
+            </div>
+            {b.service !== "helpers" && (
+              <label className="block text-sm">Truck<select name="vehicle" className="mt-1 w-full rounded-lg border-2 border-neutral-300 px-2 py-1"><option value="">No truck</option>{vehicles?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+            )}
+            <fieldset className="text-sm"><legend>Crew</legend>
+              {staff?.filter((s) => ["driver", "contractor", "owner", "admin", "office"].includes(s.role)).map((s) => (
+                <label key={s.id} className="flex items-center gap-2"><input type="checkbox" name="staff" value={s.id} /> {s.full_name} <span className="text-neutral-500">({s.role})</span></label>
+              ))}
+            </fieldset>
+            <button className="w-full rounded-full bg-brand-blue px-4 py-2 font-bold text-white">Reserve</button>
+          </form>
+        </div>
         {b.service !== "helpers" && (
           <form action={approveQuote} className="space-y-2 rounded-xl border p-4">
             <input type="hidden" name="id" value={b.id} />
@@ -145,10 +186,10 @@ async function Detail({ params }: { params: Promise<{ ref: string }> }) {
   );
 }
 
-export default function BookingPage({ params }: PageProps<"/admin/bookings/[ref]">) {
+export default function BookingPage({ params, searchParams }: PageProps<"/admin/bookings/[ref]">) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
-      <Detail params={params} />
+      <Detail params={params} searchParams={searchParams as Promise<{ e?: string }>} />
     </Suspense>
   );
 }

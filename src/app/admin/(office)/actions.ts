@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { ALL_STATUSES } from "@/lib/admin/labels";
+import { nzLocalToIso } from "@/lib/admin/nzTime";
 
 export async function signOut() {
   const sb = await userClient();
@@ -54,5 +55,47 @@ export async function approveQuote(formData: FormData) {
   if (error) throw new Error("Could not save quote");
   await sb.from("bookings").update({ status: "quoted" }).eq("id", id);
   await sb.from("audit_events").insert({ booking_id: id, actor: me.userId, event: "quote_approved", data: { totalCents, reason, by: me.name } });
+  revalidatePath(`/admin/bookings/${b?.reference}`);
+}
+
+/**
+ * Assign a truck and crew to a booking. All rows are inserted in ONE statement, so either every
+ * resource is reserved or none is. The database rejects any overlap with another job, hold or block.
+ */
+export async function assignResources(formData: FormData) {
+  const me = await requireOffice();
+  const p = z.object({
+    id: z.string().uuid(),
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+    hours: z.coerce.number().min(0.25).max(48),
+    bufferMinutes: z.coerce.number().min(0).max(240),
+  }).parse({ id: formData.get("id"), start: formData.get("start"), hours: formData.get("hours"), bufferMinutes: formData.get("buffer") });
+  const vehicle = String(formData.get("vehicle") ?? "");
+  const staffIds = formData.getAll("staff").map(String).filter(Boolean);
+  if (!vehicle && staffIds.length === 0) return;
+  const startIso = nzLocalToIso(p.start);
+  const end = new Date(new Date(startIso).getTime() + (p.hours * 60 + p.bufferMinutes) * 60000).toISOString();
+  const during = `[${startIso},${end})`;
+  const rows = [
+    ...(vehicle ? [{ booking_id: p.id, vehicle_id: z.string().uuid().parse(vehicle), kind: "job", during }] : []),
+    ...staffIds.map((s) => ({ booking_id: p.id, staff_id: z.string().uuid().parse(s), kind: "job", during })),
+  ];
+  const sb = await userClient();
+  const { data: b } = await sb.from("bookings").select("reference").eq("id", p.id).single();
+  const { error } = await sb.from("reservations").insert(rows);
+  if (error) {
+    redirect(`/admin/bookings/${b?.reference}?e=${error.code === "23P01" ? "clash" : "assign"}`);
+  }
+  await sb.from("audit_events").insert({ booking_id: p.id, actor: me.userId, event: "resources_assigned", data: { start: startIso, end, vehicle: vehicle || null, staff: staffIds, by: me.name } });
+  revalidatePath(`/admin/bookings/${b?.reference}`);
+}
+
+export async function releaseResources(formData: FormData) {
+  const me = await requireOffice();
+  const id = z.string().uuid().parse(formData.get("id"));
+  const sb = await userClient();
+  const { data: b } = await sb.from("bookings").select("reference").eq("id", id).single();
+  await sb.from("reservations").update({ released_at: new Date().toISOString() }).eq("booking_id", id).is("released_at", null);
+  await sb.from("audit_events").insert({ booking_id: id, actor: me.userId, event: "resources_released", data: { by: me.name } });
   revalidatePath(`/admin/bookings/${b?.reference}`);
 }
