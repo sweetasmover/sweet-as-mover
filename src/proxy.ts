@@ -1,0 +1,27 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+
+// Keeps the staff sign-in session fresh on admin pages. Authorisation is checked again in each page and action.
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  if (!SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return response;
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (list) => {
+        list.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+  const { data } = await supabase.auth.getUser();
+  const path = request.nextUrl.pathname;
+  if (!data.user && path.startsWith("/admin") && path !== "/admin/login") {
+    return NextResponse.redirect(new URL("/admin/login", request.url));
+  }
+  return response;
+}
+
+export const config = { matcher: ["/admin/:path*"] };
