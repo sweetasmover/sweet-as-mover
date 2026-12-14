@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarX2, ChevronLeft, ChevronRight, Wrench } from "lucide-react";
-import { addDays, mondayOf, startMinutes } from "@/lib/admin/overview";
+import { mondayOf, startMinutes } from "@/lib/admin/overview";
 import { monthGrid, monthOf, shiftMonth } from "@/lib/admin/month";
 export { monthGrid, monthOf, shiftMonth };
 import { Card, EmptyState, PageHeader, ServiceBadge, StatusBadge, TestBadge } from "./ui";
