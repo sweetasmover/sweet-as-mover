@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageSkeleton } from "@/components/admin/ui";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -62,6 +63,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
           {tel && <a href={`tel:${tel}`} className={btn.secondary}><Phone aria-hidden className="h-4 w-4" />Call</a>}
           {tel && <a href={`sms:${tel}`} className={btn.secondary}><MessageSquare aria-hidden className="h-4 w-4" />Text</a>}
           {b.customers?.email && <a href={`mailto:${b.customers.email}?subject=${encodeURIComponent(`Your Sweet as Mover booking ${b.reference}`)}`} className={btn.secondary}><Mail aria-hidden className="h-4 w-4" />Email</a>}
+          <Link href={`/admin/dispatch/new?booking=${encodeURIComponent(b.reference)}`} className={btn.secondary}><Truck aria-hidden className="h-4 w-4" />Offer to a partner</Link>
         </>} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

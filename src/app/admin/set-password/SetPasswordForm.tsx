@@ -5,7 +5,7 @@ import { TextField } from "@/components/form/Fields";
 import { MIN_PASSWORD } from "@/lib/admin/password";
 
 // Reached while signed in: from a "Forgot or set password" email, or from the Password link in the dashboard.
-export function SetPasswordForm() {
+export function SetPasswordForm({ home = "/admin", homeLabel = "Go to the dashboard" }: { home?: string; homeLabel?: string }) {
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export function SetPasswordForm() {
         {done ? (
           <div className="space-y-4" role="status">
             <p>Your password is saved. Next time, sign in with your email and this password.</p>
-            <a href="/admin" className="block w-full rounded-full bg-brand-blue px-6 py-3 text-center font-bold text-white">Go to the dashboard</a>
+            <a href={home} className="block w-full rounded-full bg-brand-blue px-6 py-3 text-center font-bold text-white">{homeLabel}</a>
           </div>
         ) : (
           <form onSubmit={save} className="space-y-4" noValidate>

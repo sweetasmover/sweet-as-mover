@@ -20,11 +20,14 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   // The login page and the sign-in callback must stay reachable while signed out.
-  const isPublic = path === "/admin/login" || path.startsWith("/admin/auth/");
+  const isPublic = path === "/admin/login" || path.startsWith("/admin/auth/") || path === "/partner/login";
   if (!data?.claims && path.startsWith("/admin") && !isPublic) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
+  }
+  if (!data?.claims && path.startsWith("/partner") && !isPublic) {
+    return NextResponse.redirect(new URL("/partner/login", request.url));
   }
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/partner/:path*"] };

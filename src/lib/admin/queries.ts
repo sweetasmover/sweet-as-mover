@@ -27,3 +27,9 @@ export async function countNeedsAction(): Promise<number> {
   const { count } = await sb.from("bookings").select("id", { count: "exact", head: true }).in("status", ["request", "needs_review"]);
   return count ?? 0;
 }
+
+export async function countPartnerApplications(): Promise<number> {
+  const sb = await userClient();
+  const { count } = await sb.from("partners").select("id", { count: "exact", head: true }).in("status", ["submitted", "under_review"]);
+  return count ?? 0;
+}

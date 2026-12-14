@@ -23,7 +23,10 @@ function friendly(msg: string, status?: number): string {
   return "Something went wrong. Please try again.";
 }
 
-export function LoginForm({ notice }: { notice?: string }) {
+export function LoginForm({ notice, portal = "admin" }: { notice?: string; portal?: "admin" | "partner" }) {
+  const partner = portal === "partner";
+  const home = partner ? "/partner/dashboard" : "/admin";
+  const setPasswordPath = partner ? "/partner/set-password" : "/admin/set-password";
   const [mode, setMode] = useState<Mode>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,23 +53,23 @@ export function LoginForm({ notice }: { notice?: string }) {
         if (!password) return setError("Please enter your password.");
         const { error } = await sb.auth.signInWithPassword({ email: e(), password });
         if (error) return setError(friendly(error.message, error.status));
-        return goToDashboard();
+        return goToDashboard(home);
       }
       if (mode === "signup") {
         if (name.trim().length < 2) return setError("Please enter your full name.");
         if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
         if (password !== password2) return setError("The two passwords don't match.");
-        const { data, error } = await sb.auth.signUp({ email: e(), password, options: { emailRedirectTo: callback("/admin"), data: { full_name: name.trim() } } });
+        const { data, error } = await sb.auth.signUp({ email: e(), password, options: { emailRedirectTo: callback(home), data: partner ? { full_name: name.trim(), account_type: "partner" } : { full_name: name.trim() } } });
         if (error) return setError(friendly(error.message, error.status));
         if (data.user && data.user.identities?.length === 0) return setError(friendly("already registered"));
         return setSent("signup");
       }
       if (mode === "forgot") {
-        const { error } = await sb.auth.resetPasswordForEmail(e(), { redirectTo: callback("/admin/set-password") });
+        const { error } = await sb.auth.resetPasswordForEmail(e(), { redirectTo: callback(setPasswordPath) });
         if (error) return setError(friendly(error.message, error.status));
         return setSent("forgot");
       }
-      const { error } = await sb.auth.signInWithOtp({ email: e(), options: { emailRedirectTo: callback("/admin"), shouldCreateUser: false } });
+      const { error } = await sb.auth.signInWithOtp({ email: e(), options: { emailRedirectTo: callback(home), shouldCreateUser: false } });
       if (error) return setError(friendly(error.message, error.status));
       setSent("link");
     } finally {
@@ -83,10 +86,12 @@ export function LoginForm({ notice }: { notice?: string }) {
     const { error } = await browserClient().auth.verifyOtp({ email: e(), token, type: sent === "forgot" ? "recovery" : "email" });
     setBusy(false);
     if (error) return setError("That code didn't work. Check it, or request a new email.");
-    goToDashboard(sent === "forgot" ? "/admin/set-password" : "/admin");
+    goToDashboard(sent === "forgot" ? setPasswordPath : home);
   }
 
-  const titles: Record<Mode, string> = { password: "SAM Office sign in", link: "Sign in with an email link", forgot: "Forgot or set password", signup: "Create a staff account" };
+  const titles: Record<Mode, string> = partner
+    ? { password: "Moving Partner sign in", link: "Sign in with an email link", forgot: "Forgot or set password", signup: "Create your partner login" }
+    : { password: "SAM Office sign in", link: "Sign in with an email link", forgot: "Forgot or set password", signup: "Create a staff account" };
   const btn = "w-full rounded-full bg-brand-blue px-6 py-3 font-bold text-white disabled:opacity-60";
   const linkBtn = "font-semibold text-brand-blue underline";
 
@@ -101,7 +106,7 @@ export function LoginForm({ notice }: { notice?: string }) {
         ) : sent === "signup" ? (
           <div className="space-y-3" role="status">
             <p>Nearly there. We&apos;ve emailed <strong>{e()}</strong> a link to confirm your address.</p>
-            <p>After you confirm, the owner needs to approve your account before you can see the dashboard.</p>
+            <p>{partner ? "After you confirm, sign in to see your application status." : "After you confirm, the owner needs to approve your account before you can see the dashboard."}</p>
             <button type="button" onClick={() => switchTo("password")} className={linkBtn}>Back to sign in</button>
           </div>
         ) : sent ? (
@@ -135,16 +140,17 @@ export function LoginForm({ notice }: { notice?: string }) {
               {mode !== "password" && <button type="button" onClick={() => switchTo("password")} className={`${linkBtn} text-left`}>Sign in with password</button>}
               {mode !== "forgot" && <button type="button" onClick={() => switchTo("forgot")} className={`${linkBtn} text-left`}>Forgot or set password</button>}
               {mode !== "link" && <button type="button" onClick={() => switchTo("link")} className={`${linkBtn} text-left`}>Email me a sign-in link instead</button>}
-              {mode !== "signup" && <button type="button" onClick={() => switchTo("signup")} className={`${linkBtn} text-left`}>New staff? Create an account</button>}
+              {mode !== "signup" && <button type="button" onClick={() => switchTo("signup")} className={`${linkBtn} text-left`}>{partner ? "Applied already? Create your login" : "New staff? Create an account"}</button>}
+              {partner && <a href="/become-a-partner/apply" className={linkBtn}>Not a partner yet? Apply to become a partner</a>}
             </div>
           </form>
         )}
       </div>
-      <details className="mx-auto mt-4 max-w-md rounded-xl bg-white p-4 text-sm shadow-sm">
+      {!partner && <details className="mx-auto mt-4 max-w-md rounded-xl bg-white p-4 text-sm shadow-sm">
         <summary className="cursor-pointer font-semibold">Add SAM Office to your phone&apos;s home screen</summary>
         <p className="mt-2"><strong>iPhone (Safari):</strong> tap the Share button, then <em>Add to Home Screen</em>.</p>
         <p className="mt-1"><strong>Android (Chrome):</strong> tap the ⋮ menu, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
-      </details>
+      </details>}
     </div>
   );
 }

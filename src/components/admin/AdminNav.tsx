@@ -2,12 +2,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use } from "react";
-import { CalendarDays, ClipboardList, DollarSign, Globe, LayoutDashboard, Menu, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, DollarSign, Globe, Handshake, LayoutDashboard, Menu, Truck, Users } from "lucide-react";
 
 export const navItems = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/bookings", label: "Bookings", icon: ClipboardList },
   { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/admin/dispatch", label: "Dispatch", icon: Truck },
+  { href: "/admin/partners", label: "Moving Partners", short: "Partners", icon: Handshake },
   { href: "/admin/team", label: "Team & trucks", short: "Team", icon: Users },
   { href: "/admin/pricing", label: "Pricing", icon: DollarSign },
   { href: "/admin/website", label: "Website", icon: Globe },
@@ -42,7 +44,8 @@ export function BottomNav({ badges: p }: { badges?: Promise<Record<string, numbe
   const badges = p ? use(p) : {};
   const active = useActive();
   const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
-  const moreActive = ["/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
+  const moreBadge = badges["/admin/partners"] ?? 0;
+  const moreActive = ["/admin/partners", "/admin/team", "/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
   return (
     <nav aria-label="Dashboard" className="grid grid-cols-5">
       {tabs.map(({ href, label, short, icon: Icon }) => {
@@ -51,7 +54,7 @@ export function BottomNav({ badges: p }: { badges?: Promise<Record<string, numbe
           <Link key={href} href={href} aria-current={on ? "page" : undefined}
             className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-brand-blue" : "text-slate-500"}`}>
             <Icon aria-hidden className="h-5 w-5" />{short ?? label}
-            {!!badges[href] && <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-brand-orange" aria-label={`${badges[href]} need attention`} />}
+            {!!(href === "/admin/more" ? moreBadge : badges[href]) && <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-brand-orange" aria-label={`${href === "/admin/more" ? moreBadge : badges[href]} need attention`} />}
           </Link>
         );
       })}

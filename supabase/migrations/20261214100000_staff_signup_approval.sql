@@ -9,6 +9,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.email_confirmed_at is null or new.email is null then return new; end if;
   if exists (select 1 from public.staff where user_id = new.id) then return new; end if;
+  -- Moving Partners sign up through the partner portal; they are not staff.
+  if new.raw_user_meta_data->>'account_type' = 'partner' or exists (select 1 from public.partners where lower(email) = lower(new.email)) then return new; end if;
   update public.staff set user_id = new.id
   where user_id is null and lower(email) = lower(new.email);
   if not found then
