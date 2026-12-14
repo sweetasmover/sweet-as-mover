@@ -6,7 +6,9 @@ export const metadata: Metadata = { title: "Staff sign in", robots: { index: fal
 
 const notices: Record<string, string> = {
   noaccess: "That email isn't set up for dashboard access. Ask the owner to add you as staff.",
-  link: "That sign-in link has expired or was already used. Please request a new one.",
+  link: "That link has expired, was already used, or was opened in a different browser. Please request a new one and open it in the same browser.",
+  pending: "Your account is waiting for the owner to approve it. You'll be able to sign in once it's approved.",
+  password: "Your password has been set. Please sign in.",
 };
 
 async function Notice({ searchParams }: { searchParams: Promise<{ e?: string }> }) {

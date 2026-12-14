@@ -33,6 +33,25 @@ export async function toggleStaff(f: FormData) {
   revalidatePath("/admin/team");
 }
 
+/** Approve a staff member who created their own account. They can sign in straight away. */
+export async function approveStaff(f: FormData) {
+  await ownerOrAdmin();
+  const id = z.string().uuid().parse(f.get("id"));
+  const role = z.enum(["admin", "office", "driver", "contractor"]).parse(f.get("role"));
+  const sb = await userClient();
+  await sb.from("staff").update({ pending: false, active: true, role }).eq("id", id).eq("pending", true);
+  revalidatePath("/admin/team");
+}
+
+/** Decline a sign-up request. The account stays inactive with no dashboard access. */
+export async function declineStaff(f: FormData) {
+  await ownerOrAdmin();
+  const id = z.string().uuid().parse(f.get("id"));
+  const sb = await userClient();
+  await sb.from("staff").update({ pending: false, active: false }).eq("id", id).eq("pending", true);
+  revalidatePath("/admin/team");
+}
+
 export async function addVehicle(f: FormData) {
   await ownerOrAdmin();
   const v = z.object({

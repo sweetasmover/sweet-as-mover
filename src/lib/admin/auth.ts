@@ -12,7 +12,8 @@ export async function requireOffice(): Promise<StaffSession> {
   const sb = await userClient();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) redirect("/admin/login");
-  const { data: staff } = await sb.from("staff").select("id, full_name, role, active").eq("user_id", u.user.id).maybeSingle();
+  const { data: staff } = await sb.from("staff").select("*").eq("user_id", u.user.id).maybeSingle();
+  if (staff && staff.pending) redirect("/admin/login?e=pending");
   if (!staff || !staff.active || !["owner", "admin", "office"].includes(staff.role)) redirect("/admin/login?e=noaccess");
   return { userId: u.user.id, email: u.user.email ?? "", staffId: staff.id, name: staff.full_name, role: staff.role as StaffRole };
 }

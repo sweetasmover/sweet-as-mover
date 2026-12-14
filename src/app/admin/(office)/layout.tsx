@@ -10,6 +10,7 @@ async function StaffBar() {
   return (
     <div className="flex items-center gap-3 text-sm">
       <span className="hidden sm:inline">{me.name} ({me.role})</span>
+      <Link href="/admin/set-password" className="underline">Password</Link>
       <form action={signOut}><button className="rounded-full border px-3 py-1">Sign out</button></form>
     </div>
   );
