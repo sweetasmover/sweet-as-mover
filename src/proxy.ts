@@ -18,7 +18,9 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!data.user && path.startsWith("/admin") && path !== "/admin/login") {
+  // The login page and the sign-in callback must stay reachable while signed out.
+  const isPublic = path === "/admin/login" || path.startsWith("/admin/auth/");
+  if (!data.user && path.startsWith("/admin") && !isPublic) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
   return response;
