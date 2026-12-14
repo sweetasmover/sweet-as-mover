@@ -12,5 +12,8 @@ export async function GET() {
     database = error ? "error" : "connected";
     if (error) detail = `HTTP ${status} ${error.code ?? ""} ${error.message ?? ""}`.slice(0, 160);
   }
-  return Response.json({ publicKeys: hasSupabase(), database, detail, liveBookings: LIVE_BOOKINGS });
+  const raw = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  // Shape only (never the key itself), to help diagnose copy/paste problems.
+  const keyShape = raw ? { prefix: raw.trim().slice(0, 10), length: raw.trim().length } : null;
+  return Response.json({ publicKeys: hasSupabase(), database, detail, keyShape, liveBookings: LIVE_BOOKINGS });
 }
