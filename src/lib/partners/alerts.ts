@@ -1,12 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { emailReady, sendEmail } from "../email";
 import { alertRecipients, jobAlertText, type AlertOffer, type AlertPartner } from "./alertText";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sweet-as-mover.vercel.app";
 
-/** Email alerts only go out when explicitly switched on (PARTNER_ALERTS=on) and an email service key is set. */
+/** Partner alerts need email switched on (see lib/email.ts) and PARTNER_ALERTS=on. */
 export function emailAlertsReady() {
-  return process.env.PARTNER_ALERTS === "on" && !!process.env.RESEND_API_KEY && !!process.env.ALERTS_FROM_EMAIL;
+  return emailReady() && process.env.PARTNER_ALERTS === "on";
 }
 
 /** Queues alerts for a new job offer, then sends the email ones if sending is switched on. Returns how many were queued. */
@@ -25,15 +26,7 @@ export async function queueJobAlerts(sb: SupabaseClient, offerId: string, offer:
 
 async function sendEmails(sb: SupabaseClient, rows: { id: string; recipient: string; subject: string | null; body: string }[]) {
   for (const r of rows) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: process.env.ALERTS_FROM_EMAIL, to: [r.recipient], subject: r.subject, text: r.body }),
-      });
-      await sb.from("partner_notifications").update(res.ok ? { status: "sent", sent_at: new Date().toISOString() } : { status: "failed", error: `HTTP ${res.status}` }).eq("id", r.id);
-    } catch {
-      await sb.from("partner_notifications").update({ status: "failed", error: "network" }).eq("id", r.id);
-    }
+    const ok = await sendEmail({ to: r.recipient, subject: r.subject ?? "New job", text: r.body });
+    await sb.from("partner_notifications").update(ok ? { status: "sent", sent_at: new Date().toISOString() } : { status: "failed", error: "send failed" }).eq("id", r.id);
   }
 }

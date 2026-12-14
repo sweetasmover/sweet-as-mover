@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use } from "react";
-import { CalendarDays, ClipboardList, DollarSign, Globe, Handshake, LayoutDashboard, Menu, Truck, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, DollarSign, Globe, Handshake, Inbox, LayoutDashboard, Menu, Truck, Users } from "lucide-react";
 
 export const navItems = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/bookings", label: "Bookings", icon: ClipboardList },
+  { href: "/admin/messages", label: "Messages", icon: Inbox },
   { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/admin/dispatch", label: "Dispatch", icon: Truck },
   { href: "/admin/partners", label: "Moving Partners", short: "Partners", icon: Handshake },
@@ -43,9 +44,9 @@ export function SideNav({ badges: p }: { badges?: Promise<Record<string, number>
 export function BottomNav({ badges: p }: { badges?: Promise<Record<string, number>> }) {
   const badges = p ? use(p) : {};
   const active = useActive();
-  const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
-  const moreBadge = badges["/admin/partners"] ?? 0;
-  const moreActive = ["/admin/partners", "/admin/team", "/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
+  const tabs = [...navItems.filter((n) => ["/admin", "/admin/bookings", "/admin/calendar", "/admin/dispatch"].includes(n.href)), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
+  const moreBadge = (badges["/admin/partners"] ?? 0) + (badges["/admin/messages"] ?? 0);
+  const moreActive = ["/admin/messages", "/admin/partners", "/admin/team", "/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
   return (
     <nav aria-label="Dashboard" className="grid grid-cols-5">
       {tabs.map(({ href, label, short, icon: Icon }) => {
@@ -73,7 +74,7 @@ export function SideNavStatic() {
   );
 }
 export function BottomNavStatic() {
-  const tabs = [...navItems.slice(0, 4), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
+  const tabs = [...navItems.filter((n) => ["/admin", "/admin/bookings", "/admin/calendar", "/admin/dispatch"].includes(n.href)), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
   return (
     <nav aria-label="Dashboard" className="grid grid-cols-5">
       {tabs.map(({ href, label, short, icon: Icon }) => (

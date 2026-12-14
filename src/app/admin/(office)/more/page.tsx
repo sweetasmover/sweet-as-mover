@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, DollarSign, ExternalLink, Globe, Handshake, KeyRound, LogOut, Users } from "lucide-react";
+import { ChevronRight, DollarSign, Inbox, ExternalLink, Globe, Handshake, KeyRound, LogOut, Users } from "lucide-react";
 import { Card, PageHeader } from "@/components/admin/ui";
 import { signOut } from "../actions";
 
@@ -13,6 +13,7 @@ export default function MorePage() {
       <PageHeader title="More" />
       <Card pad={false}>
         <ul className="divide-y divide-slate-100">
+          <li><Link href="/admin/messages" className={row}><Inbox aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Messages</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
           <li><Link href="/admin/partners" className={row}><Handshake aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Moving Partners</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
           <li><Link href="/admin/team" className={row}><Users aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Team and trucks</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>
           <li><Link href="/admin/pricing" className={row}><DollarSign aria-hidden className="h-5 w-5 text-slate-400" /><span className="flex-1">Pricing and rates</span><ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>

@@ -33,3 +33,9 @@ export async function countPartnerApplications(): Promise<number> {
   const { count } = await sb.from("partners").select("id", { count: "exact", head: true }).in("status", ["submitted", "under_review"]);
   return count ?? 0;
 }
+
+export async function countNewMessages(): Promise<number> {
+  const sb = await userClient();
+  const { count } = await sb.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new");
+  return count ?? 0;
+}
