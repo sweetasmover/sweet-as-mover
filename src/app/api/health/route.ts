@@ -8,9 +8,9 @@ export async function GET() {
   let database = "not configured";
   let detail: string | undefined;
   if (hasServiceKey()) {
-    const { error } = await adminClient().from("price_settings").select("id", { head: true, count: "exact" });
+    const { error, status } = await adminClient().from("price_settings").select("id").limit(1);
     database = error ? "error" : "connected";
-    if (error) detail = `${error.code ?? ""} ${error.message ?? ""}`.slice(0, 160);
+    if (error) detail = `HTTP ${status} ${error.code ?? ""} ${error.message ?? ""}`.slice(0, 160);
   }
   return Response.json({ publicKeys: hasSupabase(), database, detail, liveBookings: LIVE_BOOKINGS });
 }
