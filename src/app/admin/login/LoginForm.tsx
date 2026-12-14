@@ -81,7 +81,7 @@ export function LoginForm({ notice, portal = "admin" }: { notice?: string; porta
   async function verify(ev: React.FormEvent) {
     ev.preventDefault();
     const token = code.replace(/\D/g, "");
-    if (token.length < 6) return setError("Please enter the 6-digit code.");
+    if (token.length < 6) return setError("Please enter the code from the email.");
     setBusy(true);
     const { error } = await browserClient().auth.verifyOtp({ email: e(), token, type: sent === "forgot" ? "recovery" : "email" });
     setBusy(false);
@@ -116,7 +116,7 @@ export function LoginForm({ notice, portal = "admin" }: { notice?: string; porta
               Open the link in this same browser, or type the 6-digit code from the email (if it has one) below.
             </p>
             <form onSubmit={verify} className="space-y-3">
-              <TextField label="6-digit code" value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" />
+              <TextField label="Code from the email" value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" />
               <button type="submit" disabled={busy} className={btn}>{busy ? "Checking…" : "Continue with code"}</button>
             </form>
             {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}

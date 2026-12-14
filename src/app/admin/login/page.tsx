@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Staff sign in", robots: { index: fal
 
 const notices: Record<string, string> = {
   noaccess: "That email isn't set up for dashboard access. Ask the owner to add you as staff.",
-  link: "That link has expired, was already used, or was opened in a different browser. Please request a new one and open it in the same browser.",
+  link: "That link didn't work here. This usually happens when the email opens inside the Gmail or Google app. Sign in with your password, or request one new email and type the 6-digit code from it.",
   pending: "Your account is waiting for the owner to approve it. You'll be able to sign in once it's approved.",
   password: "Your password has been set. Please sign in.",
 };
