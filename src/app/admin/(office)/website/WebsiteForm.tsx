@@ -48,6 +48,13 @@ export function WebsiteForm({ cfg, canEdit }: { cfg: SiteConfig; canEdit: boolea
           <F name="aboutPromise" label="Our promise (optional)" def={cfg.aboutPromise} long />
         </section>
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 className="text-base font-semibold text-slate-900">Customer reviews page</h2>
+          <p className="text-sm text-slate-600">Add the reviews themselves under Reviews in the menu.</p>
+          <F name="reviewsIntro" label="Intro" def={cfg.reviewsIntro} long />
+          <F name="googleReviewUrl" label="Google review link (optional)" def={cfg.googleReviewUrl} type="url"
+            hint="Your Google Business 'Ask for reviews' link, e.g. https://g.page/r/... Shows a 'Leave us a review' button. Leave blank to hide." />
+        </section>
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">Other wording</h2>
           <F name="footerTagline" label="Footer tagline" def={cfg.footerTagline} long />
           <F name="contactIntro" label="Contact page intro" def={cfg.contactIntro} long />

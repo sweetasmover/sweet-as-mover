@@ -17,6 +17,8 @@ export type SiteConfig = {
   aboutServices: string; // one service per line
   aboutMission: string;
   aboutPromise: string;
+  reviewsIntro: string;
+  googleReviewUrl: string; // optional "Leave us a review" link
 };
 
 export const DEFAULT_SITE: SiteConfig = {
@@ -53,6 +55,8 @@ export const DEFAULT_SITE: SiteConfig = {
   ].join("\n"),
   aboutMission: "To make professional moving services accessible, affordable and straightforward for everyday New Zealanders, and to deliver a service our customers feel confident recommending to their friends and family.",
   aboutPromise: "We treat your belongings like our own and your move like it matters. Because it does.",
+  reviewsIntro: "Here's what our customers say about moving with Sweet as Mover.",
+  googleReviewUrl: "",
 };
 
 /** Fields where line breaks matter. */
@@ -61,7 +65,7 @@ export const MULTILINE: (keyof SiteConfig)[] = ["hours", "aboutStory", "aboutPoi
 export const SITE_LIMITS: Record<keyof SiteConfig, number> = {
   phone: 30, email: 120, address: 200, hours: 300, heroHeading: 80, heroHighlight: 40,
   heroIntro: 300, footerTagline: 200, contactIntro: 300, announcement: 200,
-  aboutHeading: 80, aboutIntro: 400, aboutStory: 3000, aboutPoints: 1500, aboutServices: 800, aboutMission: 600, aboutPromise: 300,
+  aboutHeading: 80, aboutIntro: 400, aboutStory: 3000, aboutPoints: 1500, aboutServices: 800, aboutMission: 600, aboutPromise: 300, reviewsIntro: 300, googleReviewUrl: 300,
 };
 
 export function mergeSite(raw: unknown): SiteConfig {

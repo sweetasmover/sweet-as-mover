@@ -21,6 +21,7 @@ export async function saveSite(_: SaveState, f: FormData): Promise<SaveState> {
   }
   if (!isValidPhone(cfg.phone)) return { error: "Please enter a valid phone number." };
   if (!isValidEmail(cfg.email)) return { error: "Please enter a valid email address." };
+  if (cfg.googleReviewUrl && !/^https:\/\/\S+$/.test(cfg.googleReviewUrl)) return { error: "The Google review link should start with https://" };
   for (const k of ["address", "heroHeading", "heroIntro", "footerTagline", "contactIntro", "aboutHeading", "aboutIntro"] as const) {
     if (!cfg[k]) return { error: "Please fill in every box except the ones marked optional." };
   }

@@ -152,7 +152,7 @@ export async function MovingLanding() {
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {otherEnquiries.map((e) => (
             <li key={e.type}>
-              <Link href={`/enquiry?type=${e.type}`} className="block rounded-xl border-2 border-neutral-200 px-4 py-4 font-semibold hover:border-brand-orange">
+              <Link href="/contact" className="block rounded-xl border-2 border-neutral-200 px-4 py-4 font-semibold hover:border-brand-orange">
                 {e.label} →
               </Link>
             </li>

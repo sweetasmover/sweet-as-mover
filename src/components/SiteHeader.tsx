@@ -7,7 +7,7 @@ const nav = [
   { href: "/", label: "Home" },
   { href: "/moving", label: "Book a move" },
   { href: "/about", label: "About us" },
-  { href: "/enquiry", label: "Other enquiries" },
+  { href: "/reviews", label: "Reviews" },
   { href: "/contact", label: "Contact" },
 ];
 
