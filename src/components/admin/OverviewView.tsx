@@ -30,7 +30,7 @@ export function OverviewView({ ov, today, name, now = new Date() }: { ov: Ov; to
         <Stat label="Booked, next 30 days" value={formatNZD(ov.stats.bookedValue30)} hint="Latest quote totals" icon={DollarSign} tone="slate" />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <div className="space-y-6 xl:col-span-2">
           <Card title={`Today · ${ov.todayJobs.length} job${ov.todayJobs.length === 1 ? "" : "s"}`} icon={Truck} pad={false}
             actions={<Link href="/admin/calendar" className="text-sm font-medium text-brand-blue hover:underline">Week view</Link>}>
@@ -49,8 +49,8 @@ export function OverviewView({ ov, today, name, now = new Date() }: { ov: Ov; to
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{b.customers?.full_name}{b.is_test && <TestBadge />}</p>
-                          {from && <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate-600"><MapPin aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                            {shortAddress(from.address)}{to && to !== from ? ` → ${shortAddress(to.address)}` : ""}</p>}
+                          {from && <p className="mt-0.5 flex min-w-0 items-center gap-1 text-sm text-slate-600"><MapPin aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{shortAddress(from.address)}{to && to !== from ? ` → ${shortAddress(to.address)}` : ""}</span></p>}
                           <p className={`mt-1 text-xs font-medium ${crew.length ? "text-slate-500" : "text-red-600"}`}>
                             {crew.length ? crew.join(" · ") : "No crew or truck assigned"}
                           </p>

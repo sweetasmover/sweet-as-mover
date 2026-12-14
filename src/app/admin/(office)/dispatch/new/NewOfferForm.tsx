@@ -17,7 +17,7 @@ export function NewOfferForm({ prefill, partners, action }: { prefill: OfferPref
   const [state, submit, pending] = useActionState(action, {});
   const p = prefill;
   return (
-    <form action={submit} className="grid gap-6 lg:grid-cols-3">
+    <form action={submit} className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
       <input type="hidden" name="booking_reference" value={p.booking_reference ?? ""} />
       <div className="space-y-6 lg:col-span-2">
         <Card title="What partners see before accepting">

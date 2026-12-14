@@ -73,7 +73,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         {fact("Deposit", latest?.deposit_cents != null ? `${formatNZD(latest.deposit_cents)} · ${b.payments.length ? "recorded" : "not paid"}` : "–")}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px] [&>*]:min-w-0">
         <div className="space-y-6">
           {b.review_reasons?.length > 0 && (
             <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">

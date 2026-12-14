@@ -41,7 +41,7 @@ export default function ReviewsAdminPage() {
     <>
       <PageHeader title="Customer reviews" subtitle="Real reviews only. They show on the Reviews page of your website."
         actions={<a href="/reviews" target="_blank" rel="noreferrer" className={btn.secondary}><ExternalLink aria-hidden className="h-4 w-4" />View page</a>} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title="Add a review"><AddReviewForm /></Card>
         <Card title="Your reviews"><Suspense fallback={<PageSkeleton />}><List /></Suspense></Card>
       </div>

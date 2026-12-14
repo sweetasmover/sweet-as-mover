@@ -68,7 +68,7 @@ export function DispatchView({ offers, partners, payouts, tab, notice, today, ac
       </div>
 
       {t.key === "payouts" ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
           <Card title="Ready to pay" icon={Wallet}>
             {unpaid.length ? (
               <ul className="space-y-4">
@@ -107,7 +107,7 @@ export function DispatchView({ offers, partners, payouts, tab, notice, today, ac
           {rows.length ? (
             <ul className="divide-y divide-slate-100">
               {rows.map((o) => (
-                <li key={o.id} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
+                <li key={o.id} className="flex flex-col gap-3 px-4 py-3 xl:flex-row xl:items-center">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{route(o)}<OfferStatusBadge status={o.status} />
                       {o.status === "completed" && <span className={`text-xs font-semibold ${o.payout_id ? "text-emerald-700" : "text-amber-700"}`}>{o.payout_id ? "Paid" : "Unpaid"}</span>}</p>
@@ -119,7 +119,7 @@ export function DispatchView({ offers, partners, payouts, tab, notice, today, ac
                       {o.partner ? <>Partner: <span className="font-medium">{o.partner.business_name}</span></> : o.offered ? <>Offered only to <span className="font-medium">{o.offered.business_name}</span></> : "Open to all approved partners"}
                     </p>
                   </div>
-                  <div className="text-left md:text-right">
+                  <div className="text-left xl:text-right">
                     <p className="font-bold">{formatNZD(o.payout_cents)} <span className="text-xs font-normal text-slate-500">payout</span></p>
                     {o.customer_price_cents != null && <p className="text-xs text-slate-500">Customer {formatNZD(o.customer_price_cents)} · margin {formatNZD(o.customer_price_cents - o.payout_cents)}</p>}
                   </div>

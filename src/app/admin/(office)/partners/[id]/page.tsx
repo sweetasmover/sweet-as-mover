@@ -38,7 +38,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     <>
       <PageHeader back={{ href: "/admin/partners", label: "Moving Partners" }} title={p.business_name}
         subtitle={<span className="flex flex-wrap items-center gap-2"><PartnerStatusBadge status={p.status} />Applied {new Date(p.created_at).toLocaleDateString("en-NZ", { timeZone: "Pacific/Auckland" })}{p.user_id ? " · has a login" : " · no login yet"}</span>} />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         <div className="space-y-6 lg:col-span-2">
           <Card title="Business" icon={Building2}>
             <dl className="divide-y divide-slate-100 text-sm">

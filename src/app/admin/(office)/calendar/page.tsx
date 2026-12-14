@@ -80,7 +80,7 @@ async function Week({ week }: { week?: string }) {
       <PageHeader title="Calendar" subtitle={`Week of ${dayLabel(start)}`}
         actions={<><ViewSwitch view="week" week={start} month={monthOf(start)} />
           <PeriodNav label="week" prev={`/admin/calendar?week=${addDays(start, -7)}`} next={`/admin/calendar?week=${addDays(start, 7)}`} todayHref="/admin/calendar" /></>} />
-      <div className="grid gap-3 md:grid-cols-7 md:gap-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 xl:gap-2">
         {days.map((d) => {
           const jobs = (bookings ?? []).filter((b) => dateOf.get(b.id) === d);
           const blocks = reservations.filter((r) => {

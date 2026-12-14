@@ -57,7 +57,7 @@ export function HoursPicker({ label, value, min, step, onChange, hint }: {
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-start gap-3">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3">
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="mt-1 h-6 w-6 shrink-0 accent-brand-blue" />
       <span>

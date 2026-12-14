@@ -50,38 +50,40 @@ async function Team() {
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-slate-900">Staff and drivers</h2>
         <p className="text-sm text-slate-600">Owner, admin and office staff can sign in to this dashboard with the email listed here. Drivers and contractors will get their own portal later.</p>
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="bg-neutral-100"><tr><th className="p-2">Name</th><th className="p-2">Role</th><th className="p-2">Email</th><th className="p-2">Phone</th><th className="p-2">Sign-in</th><th className="p-2">Status</th></tr></thead>
+        <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+          <thead className="bg-neutral-100"><tr><th className="p-2">Name</th><th className="p-2">Role</th><th className="hidden p-2 md:table-cell">Email</th><th className="hidden p-2 md:table-cell">Phone</th><th className="hidden p-2 sm:table-cell">Sign-in</th><th className="p-2">Status</th></tr></thead>
           <tbody>
             {current.map((s) => (
               <tr key={s.id} className="border-t">
-                <td className="p-2">{s.full_name}</td><td className="p-2">{s.role}</td><td className="p-2">{s.email}</td><td className="p-2">{s.phone}</td>
-                <td className="p-2">{s.user_id ? "Linked" : "Not yet"}</td>
+                <td className="p-2"><span className="font-medium">{s.full_name}</span>
+                  <span className="block break-all text-xs text-slate-500 md:hidden">{[s.email, s.phone].filter(Boolean).join(" · ")}</span></td>
+                <td className="p-2 capitalize">{s.role}</td><td className="hidden break-all p-2 md:table-cell">{s.email}</td><td className="hidden p-2 md:table-cell">{s.phone}</td>
+                <td className="hidden p-2 sm:table-cell">{s.user_id ? "Linked" : "Not yet"}</td>
                 <td className="p-2">
                   {canEdit && s.id !== me.staffId ? (
                     <form action={toggleStaff}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={String(!s.active)} />
-                      <button className="underline">{s.active ? "Active (deactivate)" : "Inactive (activate)"}</button></form>
+                      <button className="py-1 text-left underline">{s.active ? "Active (deactivate)" : "Inactive (activate)"}</button></form>
                   ) : s.active ? "Active" : "Inactive"}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {canEdit && <AddStaffForm />}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-slate-900">Trucks</h2>
         <p className="text-sm text-slate-600">Capacity and payload are private: they are only used for staff fit checks and are never shown to customers.</p>
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="bg-neutral-100"><tr><th className="p-2">Name</th><th className="p-2">Registration</th><th className="p-2">Capacity (private)</th><th className="p-2">Payload (private)</th></tr></thead>
+        <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+          <thead className="bg-neutral-100"><tr><th className="p-2">Name</th><th className="p-2">Registration</th><th className="p-2">Capacity <span className="hidden sm:inline">(private)</span></th><th className="p-2">Payload <span className="hidden sm:inline">(private)</span></th></tr></thead>
           <tbody>
             {vehicles?.map((v) => (
               <tr key={v.id} className="border-t"><td className="p-2">{v.name}</td><td className="p-2">{v.registration}</td><td className="p-2">{v.capacity_m3 ?? "not set"}{v.capacity_m3 != null ? " m³" : ""}</td><td className="p-2">{v.payload_kg ?? "not set"}{v.payload_kg != null ? " kg" : ""}</td></tr>
             ))}
             {!vehicles?.length && <tr><td colSpan={4} className="p-3 text-slate-600">No trucks added yet. Until fleet settings are added, every truck booking needs staff review.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
         {canEdit && (
           <form action={addVehicle} className="mt-3 flex flex-wrap items-end gap-2">
             <input name="name" required placeholder="Name, e.g. Big truck" aria-label="Truck name" className={input} />

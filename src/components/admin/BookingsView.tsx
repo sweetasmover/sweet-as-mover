@@ -52,7 +52,7 @@ export function BookingsView({ rows, counts, tab, q, service, today, now = new D
           <EmptyState icon={Inbox} title={q || service ? "No matches" : "Nothing here yet"}>{q || service ? "Try a different search or filter." : "Bookings in this stage will show here."}</EmptyState>
         ) : (
           <>
-            <ul className="divide-y divide-slate-100 md:hidden">
+            <ul className="divide-y divide-slate-100 xl:hidden">
               {rows.map((b) => (
                 <li key={b.id}>
                   <Link href={`/admin/bookings/${b.reference}`} className="flex gap-3 px-4 py-3 active:bg-slate-50">
@@ -72,7 +72,7 @@ export function BookingsView({ rows, counts, tab, q, service, today, now = new D
                 </li>
               ))}
             </ul>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr><th className="px-5 py-3 font-medium">Customer</th><th className="px-3 py-3 font-medium">Move</th><th className="px-3 py-3 font-medium">Service</th><th className="px-3 py-3 font-medium">Price</th><th className="px-3 py-3 font-medium">Status</th><th className="px-3 py-3 font-medium">Received</th><th className="w-8" /></tr>

@@ -27,7 +27,7 @@ export function PricingForm({ cfg, canEdit }: { cfg: PricingConfig; canEdit: boo
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">Hourly (truck and movers)</h2>
           <p className="text-sm text-slate-600">Dollars per hour. Leave blank for options you don&apos;t want to price online; customers will see &quot;Quote needed&quot;.</p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
             {movers.map((m) => <F key={`s${m}`} name={`standard_${m}`} label={`Standard, ${m} mover${m === "1" ? "" : "s"}`} def={d(cfg.hourly.rates.standard[m])} suffix="$/h" />)}
             {movers.map((m) => <F key={`p${m}`} name={`premium_${m}`} label={`Premium, ${m} mover${m === "1" ? "" : "s"}`} def={d(cfg.hourly.rates.premium[m])} suffix="$/h" />)}
             <F name="hourlyMin" label="Minimum hours" def={cfg.hourly.minimumHours} step="0.25" />
@@ -36,13 +36,13 @@ export function PricingForm({ cfg, canEdit }: { cfg: PricingConfig; canEdit: boo
             <F name="supplies" label="Packing supplies" def={d(cfg.hourly.suppliesCents)} suffix="$" hint="Blank = price on request" />
           </div>
           <p className="mt-3 text-sm font-semibold">Suggested hours by move size (shown as an example to customers)</p>
-          <div className="mt-1 grid gap-4 sm:grid-cols-6">
+          <div className="mt-1 grid gap-4 sm:grid-cols-3 lg:grid-cols-6 [&>*]:min-w-0">
             {["0", "1", "2", "3", "4", "5"].map((b) => <F key={b} name={`beds_${b}`} label={b === "0" ? "Studio" : b === "5" ? "5+ bed" : `${b} bed`} def={cfg.hourly.suggestedHoursByBedrooms[b]} step="0.25" suffix="h" />)}
           </div>
         </section>
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">Helper hire</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
             <F name="helperRate" label="Per helper" def={d(cfg.helpers.perHelperCentsPerHour)} suffix="$/h" />
             <F name="helperMin" label="Minimum hours" def={cfg.helpers.minimumHours} step="0.25" />
             <F name="helperInc" label="Billing increment" def={cfg.helpers.incrementMinutes} step="1" suffix="min" />
@@ -51,7 +51,7 @@ export function PricingForm({ cfg, canEdit }: { cfg: PricingConfig; canEdit: boo
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">Fixed price model</h2>
           <p className="text-sm text-slate-600">Every fixed price stays provisional until approved by the office.</p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
             <F name="fixedRate" label="Crew and truck rate" def={d(cfg.fixed.crewRateCentsPerHour)} suffix="$/h" />
             <F name="handling" label="Handling time per m³" def={cfg.fixed.handlingHoursPerM3} step="0.05" suffix="h" />
             <F name="perLeg" label="Drive time per leg" def={cfg.fixed.minutesPerLeg} step="1" suffix="min" />
