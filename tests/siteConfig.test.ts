@@ -20,3 +20,12 @@ describe("website settings", () => {
     expect(isValidPhone("call me")).toBe(false);
   });
 });
+
+describe("about page defaults", () => {
+  it("has a heading, intro and points but no made-up story", () => {
+    expect(DEFAULT_SITE.aboutHeading).toBeTruthy();
+    expect(DEFAULT_SITE.aboutStory).toBe("");
+    expect(DEFAULT_SITE.aboutPoints.split("\n").length).toBeGreaterThan(1);
+    expect(DEFAULT_SITE.aboutPoints.toLowerCase()).not.toMatch(/insur|years|review|award|guarantee/);
+  });
+});

@@ -2,7 +2,7 @@
 import { updateTag } from "next/cache";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
-import { DEFAULT_SITE, SITE_LIMITS, isValidEmail, isValidPhone, type SiteConfig } from "@/lib/siteConfig";
+import { DEFAULT_SITE, MULTILINE, SITE_LIMITS, isValidEmail, isValidPhone, type SiteConfig } from "@/lib/siteConfig";
 
 export type SaveState = { ok?: boolean; error?: string };
 
@@ -12,14 +12,17 @@ export async function saveSite(_: SaveState, f: FormData): Promise<SaveState> {
   if (!["owner", "admin"].includes(me.role)) return { error: "Only the owner or an admin can change the website." };
   const cfg = { ...DEFAULT_SITE };
   for (const k of Object.keys(DEFAULT_SITE) as (keyof SiteConfig)[]) {
-    const v = String(f.get(k) ?? "").replace(/\s+/g, " ").trim();
+    const raw = String(f.get(k) ?? "").replace(/\r\n?/g, "\n");
+    const v = MULTILINE.includes(k)
+      ? raw.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim()
+      : raw.replace(/\s+/g, " ").trim();
     if (v.length > SITE_LIMITS[k]) return { error: `That text is too long (max ${SITE_LIMITS[k]} characters).` };
     cfg[k] = v;
   }
   if (!isValidPhone(cfg.phone)) return { error: "Please enter a valid phone number." };
   if (!isValidEmail(cfg.email)) return { error: "Please enter a valid email address." };
-  for (const k of ["address", "heroHeading", "heroIntro", "footerTagline", "contactIntro"] as const) {
-    if (!cfg[k]) return { error: "Only opening hours, the yellow highlight and the announcement can be left blank." };
+  for (const k of ["address", "heroHeading", "heroIntro", "footerTagline", "contactIntro", "aboutHeading", "aboutIntro"] as const) {
+    if (!cfg[k]) return { error: "Please fill in every box except the ones marked optional." };
   }
   const note = String(f.get("note") ?? "").trim().slice(0, 300);
   const sb = await userClient();

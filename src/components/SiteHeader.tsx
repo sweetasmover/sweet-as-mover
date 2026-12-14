@@ -6,6 +6,7 @@ import { useState } from "react";
 const nav = [
   { href: "/", label: "Home" },
   { href: "/moving", label: "Book a move" },
+  { href: "/about", label: "About us" },
   { href: "/enquiry", label: "Other enquiries" },
   { href: "/contact", label: "Contact" },
 ];

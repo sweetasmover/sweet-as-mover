@@ -22,6 +22,7 @@ export async function SiteFooter() {
         <div>
           <p className="font-semibold text-white">Bookings</p>
           <ul className="mt-2 space-y-1 text-sm">
+            <li><Link href="/about" className="underline">About us</Link></li>
             <li><Link href="/manage-booking" className="underline">Manage my booking</Link></li>
             <li><Link href="/enquiry" className="underline">Other enquiries</Link></li>
             <li><span>Terms and privacy (coming soon)</span></li>

@@ -3,13 +3,13 @@ import { useActionState } from "react";
 import { SITE_LIMITS, type SiteConfig } from "@/lib/siteConfig";
 import { saveSite, type SaveState } from "./actions";
 
-function F({ name, label, def, hint, long, type = "text" }: { name: keyof SiteConfig | "note"; label: string; def: string; hint?: string; long?: boolean; type?: string }) {
+function F({ name, label, def, hint, long, rows = 3, type = "text" }: { name: keyof SiteConfig | "note"; label: string; def: string; hint?: string; long?: boolean; rows?: number; type?: string }) {
   const max = name === "note" ? 300 : SITE_LIMITS[name];
   const cls = "mt-1 block w-full rounded-lg border-2 border-neutral-300 px-3 py-2 text-base";
   return (
     <label className="block">
       <span className="text-sm font-semibold">{label}</span>
-      {long ? <textarea name={name} defaultValue={def} maxLength={max} rows={3} className={cls} />
+      {long ? <textarea name={name} defaultValue={def} maxLength={max} rows={rows} className={cls} />
         : <input name={name} defaultValue={def} maxLength={max} type={type} className={cls} />}
       {hint && <span className="mt-1 block text-xs text-neutral-600">{hint}</span>}
     </label>
@@ -34,6 +34,15 @@ export function WebsiteForm({ cfg, canEdit }: { cfg: SiteConfig; canEdit: boolea
           <F name="heroHeading" label="Main heading" def={cfg.heroHeading} />
           <F name="heroHighlight" label="Heading highlight (yellow, optional)" def={cfg.heroHighlight} hint="Shown straight after the main heading." />
           <F name="heroIntro" label="Intro text" def={cfg.heroIntro} long />
+        </section>
+        <section className="space-y-4 rounded-xl border bg-white p-4">
+          <h2 className="text-lg font-bold">About us page</h2>
+          <F name="aboutHeading" label="Heading" def={cfg.aboutHeading} />
+          <F name="aboutIntro" label="Intro" def={cfg.aboutIntro} long />
+          <F name="aboutStory" label="Our story (optional)" def={cfg.aboutStory} long rows={8}
+            hint="How the business started, who's behind it, what you care about. Leave a blank line between paragraphs. Leave empty to hide this section." />
+          <F name="aboutPoints" label="Why choose us (one point per line)" def={cfg.aboutPoints} long rows={5}
+            hint="Only include things that are true and you're happy to stand behind." />
         </section>
         <section className="space-y-4 rounded-xl border bg-white p-4">
           <h2 className="text-lg font-bold">Other wording</h2>
