@@ -51,3 +51,18 @@ export function formatHours(h: number): string {
   if (mins === 0) return `${whole} hour${whole === 1 ? "" : "s"}`;
   return `${whole} h ${mins} min`;
 }
+
+// Fixed price model (demo calibration, owner to approve). Every fixed quote is provisional
+// and needs office review until tested against 30–50 completed jobs.
+export const fixedPrice = {
+  crewRateCentsPerHour: 14000, // truck + 2 movers, same as Standard hourly
+  handlingHoursPerM3: 0.3, // load + unload time per m³
+  minutesPerLeg: 25, // drive time per leg between stops (no maps yet)
+  yardMinutes: 40, // yard -> first stop + last stop -> yard, counted once
+  accessMinutesPerFlag: 15, // stairs, long walk or tricky truck access, per stop
+  heavyItemMinutes: 15,
+  minimumHours: 1,
+  incrementMinutes: 15,
+  quoteValidDays: 14,
+  sameDayNeedsReview: true,
+} as const;

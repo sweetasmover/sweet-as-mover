@@ -1,4 +1,4 @@
-import { settings } from "./settings";
+import { fixedPrice, settings } from "./settings";
 
 export type Line = { label: string; cents: number | null; note?: string };
 export type Estimate = {
@@ -71,4 +71,34 @@ export function hourlyEstimate(input: HourlyInput): Estimate {
   }
   if (input.supplies) lines.push({ label: "Packing supplies", cents: cfg.suppliesCents });
   return finish(lines);
+}
+
+
+export type FixedInput = { volumeM3: number; stops: number; accessFlags: number; heavyItems: number; customUnknown: boolean };
+
+/**
+ * Provisional fixed price: time-based cost of crew + truck. Travel is counted once
+ * (yard legs + legs between stops), handling once (by volume). Office reviews every quote.
+ */
+export function fixedEstimate(i: FixedInput): Estimate & { hours: number; breakdown: string[] } {
+  const f = fixedPrice;
+  const legs = Math.max(i.stops - 1, 1);
+  const travelMin = f.yardMinutes + legs * f.minutesPerLeg;
+  const handlingMin = i.volumeM3 * f.handlingHoursPerM3 * 60;
+  const extraMin = i.accessFlags * f.accessMinutesPerFlag + i.heavyItems * f.heavyItemMinutes;
+  const hours = billableHours((travelMin + handlingMin + extraMin) / 60, f.minimumHours, f.incrementMinutes);
+  const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
+  const breakdown = [
+    `Travel, counted once: about ${fmt(travelMin)}`,
+    `Loading and unloading ${i.volumeM3} m³: about ${fmt(handlingMin)}`,
+    ...(extraMin ? [`Access and heavy items: about ${fmt(extraMin)}`] : []),
+  ];
+  const lines: Line[] = [{ label: `Truck and 2 movers, about ${hours} h`, cents: Math.round(f.crewRateCentsPerHour * hours) }];
+  return { ...finishLines(lines), hours, breakdown };
+}
+
+function finishLines(lines: Line[]): Estimate {
+  const totalCents = lines.reduce((s, l) => s + (l.cents ?? 0), 0);
+  const depositCents = depositFor(totalCents);
+  return { lines, totalCents, depositCents, balanceCents: totalCents - depositCents, needsQuote: false };
 }
