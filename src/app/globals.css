@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand-blue: #0b74b8;
+  --color-brand-blue-dark: #075a8f;
+  --color-brand-orange: #f58a07;
+  --color-brand-yellow: #ffc21a;
+  --color-brand-ink: #111111;
+  --font-sans: var(--font-geist-sans);
+}
+
+html { scroll-behavior: smooth; }
+body { background: #ffffff; color: #111111; }
+
+:focus-visible { outline: 3px solid #0b74b8; outline-offset: 2px; }
