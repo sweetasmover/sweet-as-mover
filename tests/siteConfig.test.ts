@@ -22,9 +22,10 @@ describe("website settings", () => {
 });
 
 describe("about page defaults", () => {
-  it("has a heading, intro and points but no made-up story", () => {
+  it("uses the owner's own story and makes no unsupported claims", () => {
     expect(DEFAULT_SITE.aboutHeading).toBeTruthy();
-    expect(DEFAULT_SITE.aboutStory).toBe("");
+    expect(DEFAULT_SITE.aboutStory).toContain("founded by Christian");
+    expect(DEFAULT_SITE.aboutServices.split("\n")).toContain("WINZ moving quotes");
     expect(DEFAULT_SITE.aboutPoints.split("\n").length).toBeGreaterThan(1);
     expect(DEFAULT_SITE.aboutPoints.toLowerCase()).not.toMatch(/insur|years|review|award|guarantee/);
   });

@@ -39,10 +39,13 @@ export function WebsiteForm({ cfg, canEdit }: { cfg: SiteConfig; canEdit: boolea
           <h2 className="text-base font-semibold text-slate-900">About us page</h2>
           <F name="aboutHeading" label="Heading" def={cfg.aboutHeading} />
           <F name="aboutIntro" label="Intro" def={cfg.aboutIntro} long />
-          <F name="aboutStory" label="Our story (optional)" def={cfg.aboutStory} long rows={8}
+          <F name="aboutStory" label="Our story (optional)" def={cfg.aboutStory} long rows={12}
             hint="How the business started, who's behind it, what you care about. Leave a blank line between paragraphs. Leave empty to hide this section." />
-          <F name="aboutPoints" label="Why choose us (one point per line)" def={cfg.aboutPoints} long rows={5}
-            hint="Only include things that are true and you're happy to stand behind." />
+          <F name="aboutServices" label="What we do (one service per line, optional)" def={cfg.aboutServices} long rows={8} />
+          <F name="aboutPoints" label="Why move with us (one point per line)" def={cfg.aboutPoints} long rows={7}
+            hint="Write “Title – detail” to show the title in bold. Only include things that are true and you're happy to stand behind." />
+          <F name="aboutMission" label="Our mission (optional)" def={cfg.aboutMission} long />
+          <F name="aboutPromise" label="Our promise (optional)" def={cfg.aboutPromise} long />
         </section>
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">Other wording</h2>
