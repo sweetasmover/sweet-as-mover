@@ -18,7 +18,7 @@ export function SetPasswordForm() {
     if (p1.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters.`);
     if (p1 !== p2) return setError("The two passwords don't match.");
     setBusy(true);
-    const { error } = await browserClient().auth.updateUser({ password: p1 });
+    const { error } = await browserClient().auth.updateUser({ password: p1, data: { must_change_password: false } });
     setBusy(false);
     if (error) {
       if (/reauthenticat|recent/i.test(error.message)) return setError("For security, please sign out, then use \"Forgot or set password\" on the sign-in page.");

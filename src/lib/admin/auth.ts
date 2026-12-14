@@ -12,6 +12,8 @@ export async function requireOffice(): Promise<StaffSession> {
   const sb = await userClient();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) redirect("/admin/login");
+  // A temporary password must be replaced before using the dashboard.
+  if (u.user.user_metadata?.must_change_password) redirect("/admin/set-password");
   const { data: staff } = await sb.from("staff").select("*").eq("user_id", u.user.id).maybeSingle();
   if (staff && staff.pending) redirect("/admin/login?e=pending");
   if (!staff || !staff.active || !["owner", "admin", "office"].includes(staff.role)) redirect("/admin/login?e=noaccess");
