@@ -4,7 +4,7 @@ import { fixedEstimate } from "@/lib/pricing";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { todayNZ } from "@/lib/dates";
-import { catalog, customM3, itemCount, rooms, totalVolume, type CustomItem } from "@/lib/inventory";
+import { catalog, customM3, itemCount, rooms, searchCatalog, totalVolume, type CustomItem } from "@/lib/inventory";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
@@ -13,6 +13,8 @@ import { StopsEditor, newStop, stopFlags, type Stop } from "@/components/form/St
 import { Submitted } from "@/components/form/Submitted";
 import { submitRequest } from "@/app/actions/submitRequest";
 
+
+const MINE = "Your items";
 
 type State = {
   step: 1 | 2 | 3 | 4;
@@ -76,10 +78,14 @@ export function QuoteForm() {
     ...(sameDay && pc.fixed.sameDayNeedsReview ? ["Same-day move"] : []),
   ];
 
+  // A search looks through every room; otherwise show the chosen room, or only what's been added.
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return catalog.filter((c) => (room === "All" || c.room === room) && (!q || c.name.toLowerCase().includes(q) || c.room.toLowerCase().includes(q)));
-  }, [search, room]);
+    if (search.trim()) return searchCatalog(search);
+    if (room === MINE) return count ? catalog.filter((c) => (s.qty[c.id] ?? 0) > 0) : catalog;
+    return catalog.filter((c) => room === "All" || c.room === room);
+  }, [search, room, s.qty, count]);
+  const inRoom = (r: string) => catalog.reduce((n, c) => n + (c.room === r ? s.qty[c.id] ?? 0 : 0), 0);
+  const addCustom = (name = "") => set("custom")([...s.custom, { id: crypto.randomUUID(), name, lengthCm: "", widthCm: "", heightCm: "", qty: 1 }]);
 
   function go(step: State["step"]) {
     setS({ ...s, step });
@@ -194,33 +200,51 @@ export function QuoteForm() {
         {s.step === 2 && (
           <Section title="What are we moving?" step={2}>
             {errors.items && <p data-error tabIndex={-1} className="font-semibold text-red-700">{errors.items}</p>}
-            <TextField label="Search items" value={search} onChange={setSearch} hint="For example sofa, fridge or box." />
+            <TextField label="Search items" value={search} onChange={setSearch} hint="Searches every room, for example sofa, fridge, telly or trampoline." />
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by room">
-              {["All", ...rooms].map((r) => (
-                <button key={r} type="button" aria-pressed={room === r} onClick={() => setRoom(r)}
-                  className={`rounded-full border-2 px-3 py-1 text-sm font-semibold ${room === r ? "border-brand-blue bg-brand-blue text-white" : "border-neutral-300"}`}>{r}</button>
-              ))}
+              {["All", ...rooms, ...(count > 0 ? [MINE] : [])].map((r) => {
+                const n = r === "All" ? 0 : r === MINE ? count : inRoom(r);
+                const on = room === r && !search.trim();
+                return (
+                  <button key={r} type="button" aria-pressed={on} onClick={() => { setRoom(r); setSearch(""); }}
+                    className={`min-h-9 rounded-full border-2 px-3 py-1 text-sm font-semibold ${on ? "border-brand-blue bg-brand-blue text-white" : r === MINE ? "border-brand-blue text-brand-blue" : "border-neutral-300"}`}>
+                    {r}{n > 0 && <span className={`ml-1.5 rounded-full px-1.5 text-xs ${on ? "bg-white text-brand-blue" : "bg-brand-blue text-white"}`}>{n}</span>}
+                  </button>
+                );
+              })}
             </div>
+            {search.trim() && <p className="text-sm text-neutral-600" aria-live="polite">{filtered.length} match{filtered.length === 1 ? "" : "es"} for &ldquo;{search.trim()}&rdquo;</p>}
             <ul className="divide-y rounded-xl border">
               {filtered.map((c) => {
                 const n = s.qty[c.id] ?? 0;
                 return (
-                  <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <div>
+                  <li key={c.id} className={`flex items-center justify-between gap-3 px-3 py-2 ${n > 0 ? "bg-blue-50" : ""}`}>
+                    <div className="min-w-0">
                       <p className="font-semibold">{c.name}</p>
-                      <p className="text-xs text-neutral-600">{c.room} · about {c.m3} m³ each{c.heavy ? " · heavy" : ""}</p>
+                      <p className="text-xs text-neutral-600">
+                        {c.room} · about {c.m3} m³ each
+                        {c.heavy && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">heavy</span>}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <button type="button" aria-label={`Remove one ${c.name}`} disabled={n === 0} onClick={() => setQty(c.id, n - 1)}
                         className="h-11 w-11 rounded-full border-2 border-brand-blue text-xl font-bold text-brand-blue disabled:opacity-30">−</button>
                       <span className="w-7 text-center text-lg font-black" aria-label={`${n} ${c.name}`}>{n}</span>
                       <button type="button" aria-label={`Add one ${c.name}`} onClick={() => setQty(c.id, n + 1)}
-                        className="h-11 w-11 rounded-full border-2 border-brand-blue text-xl font-bold text-brand-blue">+</button>
+                        className="h-11 w-11 rounded-full border-2 border-brand-blue bg-white text-xl font-bold text-brand-blue">+</button>
                     </div>
                   </li>
                 );
               })}
-              {filtered.length === 0 && <li className="px-3 py-4 text-neutral-600">No match. Add it as a custom item below.</li>}
+              {filtered.length === 0 && (
+                <li className="px-3 py-4">
+                  <p className="text-neutral-700">Not on our list.</p>
+                  {search.trim() && (
+                    <button type="button" onClick={() => { addCustom(search.trim()); setSearch(""); }}
+                      className="mt-2 rounded-full border-2 border-brand-blue px-4 py-2 font-semibold text-brand-blue">+ Add &ldquo;{search.trim()}&rdquo; as a custom item</button>
+                  )}
+                </li>
+              )}
             </ul>
 
             <div>
@@ -245,7 +269,7 @@ export function QuoteForm() {
                   </fieldset>
                 );
               })}
-              <button type="button" onClick={() => set("custom")([...s.custom, { id: crypto.randomUUID(), name: "", lengthCm: "", widthCm: "", heightCm: "", qty: 1 }])}
+              <button type="button" onClick={() => addCustom()}
                 className="mt-3 rounded-full border-2 border-brand-blue px-4 py-2 font-semibold text-brand-blue">+ Add a custom item</button>
             </div>
             <p className="rounded-lg bg-neutral-100 px-3 py-2 text-sm">
