@@ -6,6 +6,7 @@ import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { ALL_STATUSES } from "@/lib/admin/labels";
 import { nzLocalToIso } from "@/lib/admin/nzTime";
+import { scheduleCalendarSync } from "@/lib/google/calendar";
 
 export async function signOut() {
   const sb = await userClient();
@@ -22,6 +23,7 @@ export async function updateStatus(formData: FormData) {
   const { error } = await sb.from("bookings").update({ status }).eq("id", id);
   if (error) throw new Error("Could not update status");
   await sb.from("audit_events").insert({ booking_id: id, actor: me.userId, event: "status_changed", data: { from: before?.status, to: status, by: me.name } });
+  scheduleCalendarSync(id);
   revalidatePath(`/admin/bookings/${before?.reference}`);
 }
 
@@ -55,6 +57,7 @@ export async function approveQuote(formData: FormData) {
   if (error) throw new Error("Could not save quote");
   await sb.from("bookings").update({ status: "quoted" }).eq("id", id);
   await sb.from("audit_events").insert({ booking_id: id, actor: me.userId, event: "quote_approved", data: { totalCents, reason, by: me.name } });
+  scheduleCalendarSync(id);
   revalidatePath(`/admin/bookings/${b?.reference}`);
 }
 
@@ -87,6 +90,7 @@ export async function assignResources(formData: FormData) {
     redirect(`/admin/bookings/${b?.reference}?e=${error.code === "23P01" ? "clash" : "assign"}`);
   }
   await sb.from("audit_events").insert({ booking_id: p.id, actor: me.userId, event: "resources_assigned", data: { start: startIso, end, vehicle: vehicle || null, staff: staffIds, by: me.name } });
+  scheduleCalendarSync(p.id);
   revalidatePath(`/admin/bookings/${b?.reference}`);
 }
 
@@ -97,5 +101,6 @@ export async function releaseResources(formData: FormData) {
   const { data: b } = await sb.from("bookings").select("reference").eq("id", id).single();
   await sb.from("reservations").update({ released_at: new Date().toISOString() }).eq("booking_id", id).is("released_at", null);
   await sb.from("audit_events").insert({ booking_id: id, actor: me.userId, event: "resources_released", data: { by: me.name } });
+  scheduleCalendarSync(id);
   revalidatePath(`/admin/bookings/${b?.reference}`);
 }

@@ -128,6 +128,9 @@ export default function CalendarPage({ searchParams }: PageProps<"/admin/calenda
   return (
     <>
       <Suspense fallback={<PageSkeleton />}><Calendar searchParams={searchParams as Promise<SP>} /></Suspense>
+      <p className="mt-6 text-sm text-slate-600">
+        Confirmed bookings can also show on your phone: <Link href="/admin/calendar/google" className="font-medium text-brand-blue underline">Google Calendar</Link>
+      </p>
     </>
   );
 }
