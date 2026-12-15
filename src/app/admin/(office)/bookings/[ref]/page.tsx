@@ -6,11 +6,11 @@ import { Suspense } from "react";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { formatNZD } from "@/lib/settings";
-import { formatNZDate } from "@/lib/dates";
+import { START_TIMES, formatNZDate } from "@/lib/dates";
 import { ALL_STATUSES, statusLabels } from "@/lib/admin/labels";
 import { AlertTriangle, ClipboardList, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
 import { Card, PageHeader, ServiceBadge, StatusBadge, TestBadge, btn, field } from "@/components/admin/ui";
-import { addNote, approveQuote, assignResources, releaseResources, updateStatus } from "../../actions";
+import { addNote, approveQuote, assignResources, releaseResources, setMoveDate, updateStatus } from "../../actions";
 import { nzClock, parseRange, to24h } from "@/lib/admin/nzTime";
 
 export const metadata: Metadata = { title: "Booking", robots: { index: false } };
@@ -40,6 +40,11 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
   const details = b.details as Record<string, unknown>;
   const hoursGuess = Number(details.hours ?? details.hoursEstimate ?? 3);
   const startDefault = b.move_date ? `${b.move_date}T${to24h(b.start_time ?? "8:00 am")}` : "";
+  const dateMode = String(details.dateMode ?? (b.date_flexible ? "flexible" : "specific"));
+  const dateTo = typeof details.dateTo === "string" ? details.dateTo : null;
+  const customerWants = dateMode === "asap" ? "As soon as possible"
+    : dateMode === "between" && b.move_date && dateTo ? `Any day ${formatNZDate(b.move_date)} to ${formatNZDate(dateTo)}`
+    : dateMode === "flexible" && b.move_date ? `Flexible, around ${formatNZDate(b.move_date)}` : null;
   const assigned = (res ?? []) as unknown as { id: string; during: string; vehicles: { name: string } | null; staff: { full_name: string } | null }[];
 
   const tel = (b.customers?.phone ?? "").replace(/[^\d+]/g, "");
@@ -67,7 +72,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         </>} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {fact("Move date", b.move_date ? formatNZDate(b.move_date) : "Not set")}
+        {fact("Move date", <>{b.move_date ? formatNZDate(b.move_date) : "Not set"}{customerWants && <span className="mt-0.5 block text-xs font-medium text-amber-700">Customer: {customerWants}</span>}</>)}
         {fact("Start", `${b.start_time ?? "TBC"}${b.date_flexible ? " (flexible)" : ""}`)}
         {fact("Price", <>{latest?.total_cents != null ? formatNZD(latest.total_cents) : "Quote needed"}{latest?.kind === "fixed_provisional" && <span className="ml-1 text-xs font-medium text-amber-700">provisional</span>}</>)}
         {fact("Deposit", latest?.deposit_cents != null ? `${formatNZD(latest.deposit_cents)} · ${b.payments.length ? "recorded" : "not paid"}` : "–")}
@@ -90,7 +95,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
                   <span aria-hidden className={`absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${s.kind === "dropoff" ? "bg-brand-orange" : "bg-brand-blue"}`} />
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.kind === "pickup" ? `Pickup${stops.length > 2 ? ` ${i + 1}` : ""}` : s.kind === "dropoff" ? "Drop-off" : "Job address"}</p>
                   <p className="font-medium text-slate-900">{String(s.address)}</p>
-                  {s.property_type && <p className="text-sm text-slate-600">{String(s.property_type)} · stairs: {String(s.stairs)}{s.lift ? " (lift)" : ""} · walk: {String(s.walk_distance)} · parking: {String(s.parking)}</p>}
+                  {s.property_type && <p className="text-sm text-slate-600">{String(s.property_type)} · stairs: {String(s.stairs)}{s.lift ? " (lift)" : ""}{s.walk_distance ? ` · walk: ${String(s.walk_distance)}` : ""}{s.parking ? ` · parking: ${String(s.parking)}` : ""}</p>}
                   {(s.flags as string[])?.length > 0 && <p className="mt-1 flex flex-wrap gap-1">{(s.flags as string[]).map((f) => <span key={f} className="rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800">{f}</span>)}</p>}
                 </li>
               ))}
@@ -167,6 +172,19 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
                 {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
               </select>
               <button className={`${btn.primary} w-full`}>Update status</button>
+            </form>
+          </Card>
+
+          <Card title="Moving date">
+            {customerWants && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Customer asked for: <strong>{customerWants}</strong>. Set the day you agree with them.</p>}
+            <form action={setMoveDate} className="space-y-3">
+              <input type="hidden" name="id" value={b.id} />
+              <label className="block text-sm font-medium text-slate-700">Date<input name="date" type="date" required defaultValue={b.move_date ?? ""} className={`${field} mt-1`} /></label>
+              <label className="block text-sm font-medium text-slate-700">Start time
+                <select name="time" defaultValue={b.start_time && START_TIMES.includes(b.start_time) ? b.start_time : "8:00 am"} className={`${field} mt-1`}>
+                  {START_TIMES.map((t) => <option key={t}>{t}</option>)}
+                </select></label>
+              <button className={`${btn.secondary} w-full`}>Save date</button>
             </form>
           </Card>
 

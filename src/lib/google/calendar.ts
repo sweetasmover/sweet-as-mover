@@ -144,7 +144,7 @@ async function accessFor(link: CalendarLink): Promise<string | null> {
 // ---- Booking sync ---------------------------------------------------------
 
 const BOOKING_COLUMNS = "id, reference, service, status, is_test, move_date, start_time, date_flexible, details, volume_m3, notes, high_value_items, " +
-  "customers(full_name, phone), booking_stops(position, kind, address, stairs, lift, parking), reservations(during, kind, released_at, vehicles(name), staff(full_name))";
+  "customers(full_name, phone), booking_stops(position, kind, address, stairs, lift, parking, flags), reservations(during, kind, released_at, vehicles(name), staff(full_name))";
 
 type Row = Omit<CalendarBooking, "customer" | "stops" | "jobs"> & {
   customers: CalendarBooking["customer"];

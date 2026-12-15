@@ -1,6 +1,7 @@
 "use client";
-import { Select, TextField, Toggle } from "./Fields";
-import { stopFlags } from "@/lib/booking/stops";
+import { Select, Toggle } from "./Fields";
+import { AddressField } from "./AddressField";
+import { RESTRICTIONS, stopFlags, type RestrictionId } from "@/lib/booking/stops";
 export { stopFlags };
 
 export type Stop = {
@@ -9,12 +10,11 @@ export type Stop = {
   property: string;
   stairs: string;
   lift: boolean;
-  walk: string;
-  parking: string;
+  restrictions: RestrictionId[];
 };
 
 export const newStop = (kind: Stop["kind"]): Stop => ({
-  kind, address: "", property: "House", stairs: "None", lift: false, walk: "Under 10 m", parking: "Driveway or right outside",
+  kind, address: "", property: "House", stairs: "None", lift: false, restrictions: [],
 });
 
 export function StopsEditor({ stops, onChange, errors }: { stops: Stop[]; onChange: (s: Stop[]) => void; errors?: Record<number, string> }) {
@@ -40,19 +40,29 @@ export function StopsEditor({ stops, onChange, errors }: { stops: Stop[]; onChan
           <fieldset key={i} className="rounded-xl border border-neutral-300 p-4">
             <legend className="px-1 font-bold">{title}</legend>
             <div className="space-y-3">
-              <TextField label="Address" value={s.address} onChange={(v) => update(i, { address: v })} required autoComplete="street-address"
-                hint="Type the full address, including suburb." error={errors?.[i]} />
+              <AddressField label={s.kind === "pickup" ? "Pickup address" : "Drop-off address"} value={s.address} onChange={(v) => update(i, { address: v })} error={errors?.[i]} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select label="Property type" value={s.property} onChange={(v) => update(i, { property: v })}
                   options={["House", "Townhouse", "Apartment", "Office", "Storage unit", "Other"]} />
                 <Select label="Stairs" value={s.stairs} onChange={(v) => update(i, { stairs: v })}
                   options={["None", "A few steps", "1 flight", "2 flights", "3 or more flights"]} />
-                <Select label="Walk from truck to door" value={s.walk} onChange={(v) => update(i, { walk: v })}
-                  options={["Under 10 m", "10 to 30 m", "Over 30 m"]} />
-                <Select label="Parking and truck access" value={s.parking} onChange={(v) => update(i, { parking: v })}
-                  options={["Driveway or right outside", "On the street nearby", "Hard to park or no truck access"]} />
               </div>
               {s.stairs !== "None" && <Toggle label="There's a lift we can use" checked={s.lift} onChange={(v) => update(i, { lift: v })} />}
+              <fieldset className="rounded-lg bg-neutral-100 p-3">
+                <legend className="font-semibold">{s.kind === "pickup" ? "Restrictions at collection" : "Restrictions at delivery"}</legend>
+                <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
+                  {RESTRICTIONS.map((r) => {
+                    const on = (s.restrictions ?? []).includes(r.id);
+                    return (
+                      <label key={r.id} className="flex min-h-11 cursor-pointer items-start gap-2 py-1 text-sm">
+                        <input type="checkbox" checked={on} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-blue"
+                          onChange={() => update(i, { restrictions: on ? (s.restrictions ?? []).filter((x) => x !== r.id) : [...(s.restrictions ?? []), r.id] })} />
+                        <span><span className="font-semibold">{r.label}:</span> {r.hint}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
               {flags.length > 0 && (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Noted: {flags.join(", ")}. This can add time, so we&apos;ll factor it in.</p>
               )}

@@ -3,11 +3,11 @@ import { useState } from "react";
 import { helperEstimate } from "@/lib/pricing";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
-import { formatNZDate } from "@/lib/dates";
 import { usePersistentState } from "@/lib/usePersistentState";
-import { Counter, HoursPicker, Section, TextField, Toggle } from "@/components/form/Fields";
+import { Counter, HoursPicker, Section, Toggle } from "@/components/form/Fields";
+import { AddressField } from "@/components/form/AddressField";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
-import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
+import { WhenFields, describeWhen, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
 import { Submitted } from "@/components/form/Submitted";
 import { submitRequest } from "@/app/actions/submitRequest";
@@ -47,7 +47,7 @@ export function HelperForm() {
     const err: Record<string, string> = { ...validateContact(s.contact) } as Record<string, string>;
     if (!s.address.trim()) err.address = "Please enter the job address.";
     const w = validateWhen(s.when);
-    if (w) err.date = w;
+    if (w) Object.assign(err, w);
     setErrors(err);
     if (Object.keys(err).length) {
       document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
@@ -60,7 +60,7 @@ export function HelperForm() {
     return (
       <Submitted saved={saved} reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.helpers} helper{s.helpers === 1 ? "" : "s"} for about {s.hours} hours{s.packing ? ", including packing" : ""}.</p>
-        <p>{formatNZDate(s.when.date)} at {s.when.time}, {s.address}.</p>
+        <p>{describeWhen(s.when)}, preferred start {s.when.time}, {s.address}.</p>
         <p className="text-xl font-black">Estimated total {formatNZD(est.totalCents)}</p>
       </Submitted>
     );
@@ -82,9 +82,9 @@ export function HelperForm() {
         </Section>
 
         <Section title="Where and when" step={2}>
-          <TextField label="Job address" value={s.address} onChange={set("address")} required autoComplete="street-address"
-            hint="Where should the helpers meet you?" error={errors.address} />
-          <WhenFields value={s.when} onChange={set("when")} error={errors.date} />
+          <AddressField label="Job address" value={s.address} onChange={set("address")} error={errors.address}
+            hint="Where should the helpers meet you? Start typing and pick from the list." />
+          <WhenFields value={s.when} onChange={set("when")} error={{ date: errors.date, dateTo: errors.dateTo }} />
         </Section>
 
         <Section title="Your details" step={3}>

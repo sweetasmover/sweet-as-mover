@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "New job offer", robots: { index: fal
 type B = {
   reference: string; move_date: string | null; start_time: string | null; volume_m3: number | null; notes: string | null; details: Record<string, unknown>;
   customers: { full_name: string; phone: string | null } | null;
-  booking_stops: { position: number; kind: string; address: string; property_type: string | null; stairs: string | null; parking: string | null }[];
+  booking_stops: { position: number; kind: string; address: string; property_type: string | null; stairs: string | null; parking: string | null; flags: string[] | null }[];
   quote_versions: { version: number; total_cents: number | null; kind: string }[];
 };
 
@@ -22,7 +22,7 @@ async function Form({ searchParams }: { searchParams: Promise<{ booking?: string
   const [{ data: partners }, { data: b }] = await Promise.all([
     sb.from("partners").select("id, business_name").eq("status", "approved").order("business_name"),
     sp.booking
-      ? sb.from("bookings").select("reference, move_date, start_time, volume_m3, notes, details, customers(full_name, phone), booking_stops(position, kind, address, property_type, stairs, parking), quote_versions(version, total_cents, kind)").eq("reference", sp.booking).maybeSingle()
+      ? sb.from("bookings").select("reference, move_date, start_time, volume_m3, notes, details, customers(full_name, phone), booking_stops(position, kind, address, property_type, stairs, parking, flags), quote_versions(version, total_cents, kind)").eq("reference", sp.booking).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   let prefill: OfferPrefill = {};
@@ -40,7 +40,7 @@ async function Form({ searchParams }: { searchParams: Promise<{ booking?: string
       volume_m3: booking.volume_m3 != null ? String(booking.volume_m3) : undefined, movers_required: String(Number.isFinite(crew) && crew > 0 ? crew : 2),
       est_hours: hours != null && Number.isFinite(Number(hours)) ? String(hours) : undefined,
       property: from?.property_type ?? undefined,
-      access_notes: [from?.stairs && `Pick-up stairs: ${from.stairs}`, from?.parking && `Parking: ${from.parking}`].filter(Boolean).join(". ") || undefined,
+      access_notes: [from?.stairs && `Pick-up stairs: ${from.stairs}`, from?.parking && `Parking: ${from.parking}`, from?.flags?.filter((f) => f !== "stairs").length && `Pick-up restrictions: ${from.flags.filter((f) => f !== "stairs").join(", ")}`].filter(Boolean).join(". ") || undefined,
       customer_price: q?.total_cents != null ? (q.total_cents / 100).toFixed(2) : undefined,
       customer_name: booking.customers?.full_name, customer_phone: booking.customers?.phone ?? undefined,
       pickup_address: from?.address, dropoff_address: to && to !== from ? to.address : undefined, instructions: booking.notes ?? undefined,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RESTRICTION_IDS } from "./stops";
 
 const str = (max: number) => z.string().trim().max(max);
 export const contactSchema = z.object({
@@ -7,11 +8,22 @@ export const contactSchema = z.object({
   phone: str(40).refine((v) => v.replace(/[^\d]/g, "").length >= 8),
   notes: str(2000).default(""),
 });
-export const whenSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: str(20), flexible: z.boolean() });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Moving date. ASAP has no date; between needs both ends; older clients send no mode (= specific). */
+export const whenSchema = z.object({
+  mode: z.enum(["flexible", "asap", "specific", "between"]).default("specific"),
+  date: isoDate.or(z.literal("")), dateTo: isoDate.or(z.literal("")).default(""),
+  time: str(20), flexible: z.boolean(),
+}).superRefine((w, ctx) => {
+  if (w.mode !== "asap" && !w.date) ctx.addIssue({ code: "custom", path: ["date"], message: "date required" });
+  if (w.mode === "between" && (!w.dateTo || w.dateTo < w.date)) ctx.addIssue({ code: "custom", path: ["dateTo"], message: "bad range" });
+});
 export const stopSchema = z.object({
   kind: z.enum(["pickup", "dropoff"]),
   address: str(300).min(3),
-  property: str(40), stairs: str(40), lift: z.boolean(), walk: str(40), parking: str(60),
+  property: str(40), stairs: str(40), lift: z.boolean(),
+  restrictions: z.array(z.enum(RESTRICTION_IDS)).max(RESTRICTION_IDS.length).default([]),
+  walk: str(40).default(""), parking: str(60).default(""), // older forms only
 });
 const hours = z.number().min(0.25).max(24);
 

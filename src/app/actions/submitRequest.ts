@@ -19,11 +19,13 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
   const parsed = requestSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Some details are missing or invalid. Please check the form." };
   const r = parsed.data;
-  if (r.when.date < todayNZ()) return { ok: false, error: "Please choose today or a future date." };
+  const w = r.when;
+  if (w.mode !== "asap" && w.date < todayNZ()) return { ok: false, error: "Please choose today or a future date." };
 
   const pc = await getPricing();
   const isTest = !LIVE_BOOKINGS;
-  const sameDay = r.when.date === todayNZ();
+  const sameDay = w.mode === "specific" && w.date === todayNZ();
+  const dateReasons = [...(sameDay ? ["Same-day request"] : []), ...(w.mode === "asap" ? ["ASAP: customer wants the first available day"] : [])];
   let payload: Record<string, unknown>;
 
   if (r.service === "helpers") {
@@ -33,12 +35,12 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
       details: { helpers: r.helpers, hours: r.hours, packing: r.packing },
       stops: [{ kind: "job", address: r.address, flags: [] }],
       quote: { kind: "helpers_estimate", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents, validDays: 14 },
-      reviewReasons: sameDay ? ["Same-day request"] : [],
+      reviewReasons: dateReasons,
     };
   } else if (r.service === "hourly") {
     const est = hourlyEstimate(r, pc);
     payload = {
-      refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay ? "needs_review" : "request",
+      refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay || w.mode === "asap" ? "needs_review" : "request",
       details: { tier: r.tier, movers: r.movers, bedrooms: r.bedrooms, hours: r.hours, packing: r.packing, packers: r.packers, packingHours: r.packingHours, supplies: r.supplies },
       stops: r.stops.map((s) => ({ ...s, flags: stopFlags(s) })),
       highValue: r.highValue,
@@ -46,7 +48,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
         kind: est.needsQuote ? "quote_needed" : "hourly_estimate", lines: est.lines, totalCents: est.totalCents,
         depositCents: est.depositCents, accepted: true, termsVersion: TERMS_VERSION, validDays: 14,
       },
-      reviewReasons: [...(est.needsQuote ? ["Unpriced options selected"] : []), ...(sameDay ? ["Same-day request"] : []), ...(r.highValue ? ["High-value items"] : [])],
+      reviewReasons: [...(est.needsQuote ? ["Unpriced options selected"] : []), ...dateReasons, ...(r.highValue ? ["High-value items"] : [])],
     };
   } else {
     const volume = totalVolume(r.qty, r.custom);
@@ -73,13 +75,16 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
         ...(customUnknown ? ["Custom items missing measurements"] : []),
         ...(heavyItems ? ["Heavy or special items"] : []),
         ...(accessFlags ? ["Access difficulties"] : []),
-        ...(sameDay ? ["Same-day request"] : []),
+        ...dateReasons,
       ],
     };
   }
 
   const full = {
-    ...payload, isTest, when: r.when, contact: r.contact, source: "web",
+    ...payload, isTest, contact: r.contact, source: "web",
+    // The bookings row keeps one date: the day, the roughly-when day or the first day of the range (none for ASAP). The choice itself goes in details.
+    when: { date: w.mode === "asap" ? null : w.date, time: w.time, flexible: w.mode !== "specific" },
+    details: { ...(payload.details as object), dateMode: w.mode, ...(w.mode === "between" ? { dateTo: w.dateTo } : {}) },
     inputs: { ...r, contact: undefined, pricing: pc },
     priceSettingsId: pc.versionId,
   };

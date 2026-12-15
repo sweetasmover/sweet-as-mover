@@ -104,3 +104,20 @@ export async function releaseResources(formData: FormData) {
   scheduleCalendarSync(id);
   revalidatePath(`/admin/bookings/${b?.reference}`);
 }
+
+/** Set or change the moving day (for ASAP, flexible and date-range requests, or when the customer reschedules). */
+export async function setMoveDate(formData: FormData) {
+  const me = await requireOffice();
+  const p = z.object({
+    id: z.string().uuid(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    time: z.string().trim().min(1).max(20),
+  }).parse({ id: formData.get("id"), date: formData.get("date"), time: formData.get("time") });
+  const sb = await userClient();
+  const { data: before } = await sb.from("bookings").select("reference, move_date, start_time").eq("id", p.id).single();
+  const { error } = await sb.from("bookings").update({ move_date: p.date, start_time: p.time }).eq("id", p.id);
+  if (error) throw new Error("Could not change the date");
+  await sb.from("audit_events").insert({ booking_id: p.id, actor: me.userId, event: "date_changed", data: { from: before?.move_date, to_date: p.date, time: p.time, by: me.name } });
+  scheduleCalendarSync(p.id);
+  revalidatePath(`/admin/bookings/${before?.reference}`);
+}

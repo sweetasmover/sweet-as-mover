@@ -4,11 +4,10 @@ import { hourlyEstimate, type HourlyInput } from "@/lib/pricing";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { DEFAULT_PRICING } from "@/lib/pricingConfig";
-import { formatNZDate } from "@/lib/dates";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { Choice, Counter, HoursPicker, Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
-import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
+import { WhenFields, describeWhen, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { StopsEditor, newStop, type Stop } from "@/components/form/StopsEditor";
 import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
 import { Submitted } from "@/components/form/Submitted";
@@ -68,7 +67,7 @@ export function HourlyForm() {
     e.preventDefault();
     const err: Record<string, string> = { ...validateContact(s.contact) } as Record<string, string>;
     const w = validateWhen(s.when);
-    if (w) err.date = w;
+    if (w) Object.assign(err, w);
     if (!s.termsAccepted) err.terms = "Please confirm you've read how hourly pricing works.";
     const se: Record<number, string> = {};
     s.stops.forEach((st, i) => { if (!st.address.trim()) se[i] = "Please enter this address."; });
@@ -86,7 +85,7 @@ export function HourlyForm() {
       <Submitted saved={saved} reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
         onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.tier === "premium" ? "Premium" : "Standard"}: truck and {s.movers} movers, about {s.hours} hours.</p>
-        <p>{formatNZDate(s.when.date)} at {s.when.time}.</p>
+        <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
         <p className="text-xl font-black">{est.needsQuote ? "We'll confirm your price" : `Estimated total ${formatNZD(est.totalCents)}`}</p>
       </Submitted>
@@ -142,7 +141,7 @@ export function HourlyForm() {
         </Section>
 
         <Section title="Date and time" step={5}>
-          <WhenFields value={s.when} onChange={set("when")} error={errors.date} />
+          <WhenFields value={s.when} onChange={set("when")} error={{ date: errors.date, dateTo: errors.dateTo }} />
         </Section>
 
         <Section title="Your details" step={6}>

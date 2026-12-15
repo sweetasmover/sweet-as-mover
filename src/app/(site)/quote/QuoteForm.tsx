@@ -3,12 +3,12 @@ import { useMemo, useState } from "react";
 import { fixedEstimate } from "@/lib/pricing";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
-import { formatNZDate, todayNZ } from "@/lib/dates";
+import { todayNZ } from "@/lib/dates";
 import { catalog, customM3, itemCount, rooms, totalVolume, type CustomItem } from "@/lib/inventory";
 import { usePersistentState } from "@/lib/usePersistentState";
 import { Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
-import { WhenFields, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
+import { WhenFields, describeWhen, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
 import { StopsEditor, newStop, stopFlags, type Stop } from "@/components/form/StopsEditor";
 import { Submitted } from "@/components/form/Submitted";
 import { submitRequest } from "@/app/actions/submitRequest";
@@ -67,12 +67,12 @@ export function QuoteForm() {
   const customUnknown = s.custom.some((c) => customM3(c) == null);
   const pc = usePricing();
   const est = fixedEstimate({ volumeM3: volume, stops: s.stops.length, accessFlags, heavyItems, customUnknown }, pc);
-  const sameDay = s.when.date !== "" && s.when.date === todayNZ();
+  const sameDay = (s.when.mode ?? "specific") === "specific" && s.when.date !== "" && s.when.date === todayNZ();
   const reviewReasons = [
     "Every fixed price is checked by our team before it's confirmed",
     ...(customUnknown ? ["Some custom items are missing measurements"] : []),
     ...(heavyItems ? ["Heavy or special items"] : []),
-    ...(accessFlags ? ["Stairs, long walks or tricky truck access"] : []),
+    ...(accessFlags ? ["Stairs or access restrictions"] : []),
     ...(sameDay && pc.fixed.sameDayNeedsReview ? ["Same-day move"] : []),
   ];
 
@@ -92,7 +92,7 @@ export function QuoteForm() {
     if (s.step === 1) {
       s.stops.forEach((st, i) => { if (!st.address.trim()) se[i] = "Please enter this address."; });
       const w = validateWhen(s.when);
-      if (w) err.date = w;
+      if (w) Object.assign(err, w);
     }
     if (s.step === 2 && count === 0) err.items = "Please add at least one item.";
     if (s.step === 3) Object.assign(err, validateContact(s.contact));
@@ -117,7 +117,7 @@ export function QuoteForm() {
     return (
       <Submitted saved={saved} reference={done} heading="Quote request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
-        <p>{formatNZDate(s.when.date)}, preferred start {s.when.time}.</p>
+        <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
         <p>{count} items, about {volume} m³.</p>
         <p className="text-xl font-black">Provisional estimate {formatNZD(est.totalCents)}</p>
         <p>{REVIEW_MSG}</p>
@@ -137,7 +137,7 @@ export function QuoteForm() {
         <div className="flex justify-between"><dt>Stops</dt><dd className="font-semibold">{s.stops.filter((x) => x.address.trim()).length}</dd></div>
         <div className="flex justify-between"><dt>Items</dt><dd className="font-semibold">{count}</dd></div>
         <div className="flex justify-between"><dt>Estimated volume</dt><dd className="font-semibold">{volume} m³</dd></div>
-        {s.when.date && <div className="flex justify-between gap-2"><dt>Date</dt><dd className="text-right font-semibold">{formatNZDate(s.when.date)}</dd></div>}
+        {describeWhen(s.when) && <div className="flex justify-between gap-2"><dt>Date</dt><dd className="text-right font-semibold">{describeWhen(s.when)}</dd></div>}
       </dl>
       {ready && (
         <dl className="mt-3 space-y-1 border-t pt-3 text-sm">
@@ -185,7 +185,7 @@ export function QuoteForm() {
               <StopsEditor stops={s.stops} onChange={set("stops")} errors={stopErrors} />
             </Section>
             <Section title="When?">
-              <WhenFields value={s.when} onChange={set("when")} error={errors.date} />
+              <WhenFields value={s.when} onChange={set("when")} error={{ date: errors.date, dateTo: errors.dateTo }} />
               {sameDay && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Same-day moves depend on availability. We&apos;ll confirm with you.</p>}
             </Section>
           </>
@@ -266,7 +266,7 @@ export function QuoteForm() {
             <div className="space-y-3">
               <div><p className="font-semibold">Route</p><ol className="list-decimal pl-5">{s.stops.map((x, i) => <li key={i}>{x.kind === "pickup" ? "Pickup" : "Drop-off"}: {x.address}{stopFlags(x).length ? ` (${stopFlags(x).join(", ")})` : ""}</li>)}</ol>
                 <button type="button" className="text-sm font-semibold text-brand-blue underline" onClick={() => go(1)}>Edit route or date</button></div>
-              <div><p className="font-semibold">Date</p><p>{formatNZDate(s.when.date)}, preferred start {s.when.time}{s.when.flexible ? " (flexible)" : ""}</p></div>
+              <div><p className="font-semibold">Date</p><p>{describeWhen(s.when)}, preferred start {s.when.time}</p></div>
               <div><p className="font-semibold">Items</p>
                 <p>{[...catalog.filter((c) => s.qty[c.id]).map((c) => `${s.qty[c.id]} × ${c.name}`), ...s.custom.map((c) => `${c.qty} × ${c.name || "custom item"}`)].join(", ")}</p>
                 <p className="text-sm text-neutral-600">About {volume} m³</p>

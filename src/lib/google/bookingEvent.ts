@@ -18,7 +18,7 @@ export type CalendarBooking = {
   notes: string | null;
   high_value_items: string | null;
   customer: { full_name: string; phone: string | null } | null;
-  stops: { position: number; kind: string; address: string; stairs?: string | null; lift?: boolean | null; parking?: string | null }[];
+  stops: { position: number; kind: string; address: string; stairs?: string | null; lift?: boolean | null; parking?: string | null; flags?: string[] | null }[];
   /** Active job reservations (truck and crew) with their Postgres tstzrange text. */
   jobs: { during: string; vehicle?: string | null; staff?: string | null }[];
 };
@@ -66,7 +66,7 @@ export function jobWindow(b: CalendarBooking): { start: string; end: string } {
 }
 
 function access(s: CalendarBooking["stops"][number]): string {
-  const bits = [s.stairs && s.stairs !== "none" ? `stairs: ${s.stairs}` : "", s.lift ? "lift" : "", s.parking ? `parking: ${s.parking}` : ""].filter(Boolean);
+  const bits = [s.stairs && s.stairs !== "none" ? `stairs: ${s.stairs}` : "", s.lift ? "lift" : "", s.parking ? `parking: ${s.parking}` : "", ...(s.flags ?? []).filter((f) => f !== "stairs")].filter(Boolean);
   return bits.length ? ` (${bits.join(", ")})` : "";
 }
 
