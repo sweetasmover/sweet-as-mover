@@ -104,7 +104,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
 
           <Card title="Job details" icon={ClipboardList}>
             <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-              {Object.entries(details).filter(([k]) => k !== "breakdown").map(([k, v]) => (
+              {Object.entries(details).filter(([k]) => !["breakdown", "dateMode", "dateTo"].includes(k)).map(([k, v]) => (
                 <div key={k}><dt className="text-slate-500">{humanKey(k)}</dt><dd className="font-semibold text-slate-900">{humanVal(v)}</dd></div>
               ))}
               {b.volume_m3 != null && <div><dt className="text-slate-500">Volume</dt><dd className="font-semibold text-slate-900">{b.volume_m3} m³</dd></div>}
