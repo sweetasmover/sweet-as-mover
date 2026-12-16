@@ -9,10 +9,12 @@ import { LIVE_BOOKINGS } from "@/lib/supabase/env";
 import { adminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { OFFICE_EMAIL, SITE_URL, emailReady, sendEmail } from "@/lib/email";
 import { bookingAlert } from "@/lib/officeAlert";
+import { customerReceipt } from "@/lib/customerEmail";
+import { getSite } from "@/lib/getSite";
 import type { RequestInput } from "@/lib/booking/schema";
 
 export type SubmitResult =
-  | { ok: true; reference: string; saved: boolean; isTest: boolean }
+  | { ok: true; reference: string; saved: boolean; isTest: boolean; emailed: boolean }
   | { ok: false; error: string };
 
 const TERMS_VERSION = "2026-12";
@@ -94,18 +96,22 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
 
   if (!hasServiceKey()) {
     // Database not connected yet: nothing is saved.
-    return { ok: true, reference: `SAM-${String(payload.refPrefix)}-PREVIEW`, saved: false, isTest: true };
+    return { ok: true, reference: `SAM-${String(payload.refPrefix)}-PREVIEW`, saved: false, isTest: true, emailed: false };
   }
   try {
     const { data, error } = await adminClient().rpc("create_booking_request", { p: full });
     if (error || !data?.[0]) throw error ?? new Error("no data");
     const reference = data[0].reference as string;
-    await emailOffice(data[0].booking_id as string, r, {
-      reference, isTest, totalCents: (payload.quote as { totalCents: number | null }).totalCents ?? null,
-      reviewReasons: payload.reviewReasons as string[],
+    const bookingId = data[0].booking_id as string;
+    const facts = {
+      reference, totalCents: (payload.quote as { totalCents: number | null }).totalCents ?? null,
       itemCount: (payload.items as { quantity: number }[] | undefined)?.reduce((n, i) => n + i.quantity, 0),
-    });
-    return { ok: true, reference, saved: true, isTest };
+    };
+    const [, emailed] = await Promise.all([
+      emailOffice(bookingId, r, { ...facts, isTest, reviewReasons: payload.reviewReasons as string[] }),
+      isTest ? false : emailCustomer(bookingId, r, { ...facts, priceNote: pc.gstNote }),
+    ]);
+    return { ok: true, reference, saved: true, isTest, emailed };
   } catch (e) {
     console.error("create_booking_request failed", (e as Error)?.message);
     return { ok: false, error: "Sorry, we couldn't save your request. Please try again or call us." };
@@ -123,5 +129,29 @@ async function emailOffice(bookingId: string, r: RequestInput, b: Parameters<typ
     await adminClient().from("audit_events").insert({ booking_id: bookingId, event: sent ? "office_emailed" : "office_email_failed", data: {} });
   } catch (e) {
     console.error("Booking alert failed", (e as Error)?.message);
+  }
+}
+
+/**
+ * Sends the customer a copy of their request. Capped per address and overall, because anyone can type any email into
+ * the form. Never throws: the booking is already safe.
+ */
+async function emailCustomer(bookingId: string, r: RequestInput, b: Parameters<typeof customerReceipt>[0]): Promise<boolean> {
+  try {
+    if (!(await emailReady())) return false;
+    const sb = adminClient();
+    const ago = (hours: number) => new Date(Date.now() - hours * 36e5).toISOString();
+    const [same, all] = await Promise.all([
+      sb.from("customers").select("id", { count: "exact", head: true }).eq("email", r.contact.email).gte("created_at", ago(24)),
+      sb.from("audit_events").select("id", { count: "exact", head: true }).eq("event", "customer_emailed").gte("created_at", ago(1)),
+    ]);
+    // If a count can't be read, don't send: the office still gets its alert.
+    const allowed = same.count != null && all.count != null && same.count <= 3 && all.count < 30;
+    const sent = allowed && await sendEmail({ to: r.contact.email, ...customerReceipt(b, r, await getSite()) });
+    await sb.from("audit_events").insert({ booking_id: bookingId, event: sent ? "customer_emailed" : allowed ? "customer_email_failed" : "customer_email_skipped", data: {} });
+    return sent;
+  } catch (e) {
+    console.error("Customer email failed", (e as Error)?.message);
+    return false;
   }
 }

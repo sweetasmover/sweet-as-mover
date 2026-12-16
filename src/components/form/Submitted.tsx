@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function Submitted({ reference, heading, children, onReset, saved = false, isTest = true }: { reference: string; heading: string; children: React.ReactNode; onReset: () => void; saved?: boolean; isTest?: boolean }) {
+export function Submitted({ reference, heading, children, onReset, saved = false, isTest = true, emailedTo }: { reference: string; heading: string; children: React.ReactNode; onReset: () => void; saved?: boolean; isTest?: boolean; emailedTo?: string }) {
   return (
     <section className="mx-auto max-w-2xl px-4 py-12" aria-live="polite">
       <div className="rounded-2xl border-2 border-green-700 bg-green-50 p-6">
@@ -17,6 +17,7 @@ export function Submitted({ reference, heading, children, onReset, saved = false
         {saved && !isTest && (
           <p className="mt-4 rounded-lg bg-white px-3 py-2 text-sm">
             <strong>What happens next:</strong> we&apos;ll contact you to confirm the price and date. Your booking isn&apos;t confirmed until then, so please don&apos;t pay anything yet. Keep your reference handy.
+            {emailedTo && <> We&apos;ve emailed a copy to <strong>{emailedTo}</strong>. If you can&apos;t see it, check your junk folder.</>}
           </p>
         )}
         <div className="mt-6 flex flex-wrap gap-3">

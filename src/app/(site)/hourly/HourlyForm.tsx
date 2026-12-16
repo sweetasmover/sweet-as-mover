@@ -42,6 +42,7 @@ export function HourlyForm() {
   const [done, setDone] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [isTest, setIsTest] = useState(true);
+  const [emailed, setEmailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -50,7 +51,7 @@ export function HourlyForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "hourly", tier: s.tier, movers: s.movers, bedrooms: s.bedrooms, hours: s.hours, packing: s.packing, packers: s.packers, packingHours: s.packingHours, supplies: s.supplies, stops: s.stops, when: s.when, contact: s.contact, highValue: s.highValue, termsAccepted: s.termsAccepted });
-      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -83,7 +84,7 @@ export function HourlyForm() {
 
   if (done)
     return (
-      <Submitted saved={saved} isTest={isTest} reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
+      <Submitted saved={saved} isTest={isTest} emailedTo={emailed ? s.contact.email : undefined} reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
         onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.tier === "premium" ? "Premium" : "Standard"}: truck and {s.movers} movers, about {s.hours} hours.</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
