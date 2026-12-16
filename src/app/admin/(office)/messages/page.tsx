@@ -19,7 +19,7 @@ const label: Record<string, string> = { new: "New", read: "Read", replied: "Repl
 
 type Msg = { id: string; name: string; email: string; phone: string | null; topic: string; message: string; status: string; email_status: string; created_at: string };
 
-async function List({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+async function List({ searchParams }: { searchParams: Promise<{ tab?: string; m?: string }> }) {
   await connection();
   const [, sp] = await Promise.all([requireOffice(), searchParams]);
   const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "new";
@@ -27,13 +27,14 @@ async function List({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const { data } = await sb.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(300);
   const all = (data ?? []) as Msg[];
   const inTab = (m: Msg, t: string) => (t === "open" ? m.status === "new" || m.status === "read" : m.status === t);
-  const rows = all.filter((m) => inTab(m, tab));
+  const only = sp.m ? all.find((m) => m.id === sp.m) : undefined; // opened from an alert email
+  const rows = only ? [only] : all.filter((m) => inTab(m, tab));
   return (
     <>
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm">
         {TABS.map((t) => (
-          <Link key={t.key} href={`/admin/messages?tab=${t.key}`} aria-current={t.key === tab ? "page" : undefined}
-            className={`whitespace-nowrap rounded-md px-3 py-1.5 font-medium ${t.key === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
+          <Link key={t.key} href={`/admin/messages?tab=${t.key}`} aria-current={!only && t.key === tab ? "page" : undefined}
+            className={`whitespace-nowrap rounded-md px-3 py-1.5 font-medium ${!only && t.key === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
             {t.label} <span className="ml-1 text-xs text-slate-500">{all.filter((m) => inTab(m, t.key)).length}</span>
           </Link>
         ))}
@@ -51,7 +52,7 @@ async function List({ searchParams }: { searchParams: Promise<{ tab?: string }> 
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{m.name}<span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${tone[m.status]}`}>{label[m.status]}</span></p>
                     <p className="text-sm text-slate-500">{topic} · {ago(m.created_at)} · {m.email}{m.phone ? ` · ${m.phone}` : ""}</p>
                   </div>
-                  <span className="text-xs text-slate-400">{m.email_status === "sent" ? "Also emailed to you" : "Not emailed (email not switched on)"}</span>
+                  <span className="text-xs text-slate-400">{m.email_status === "sent" ? "Also emailed to you" : m.email_status === "failed" ? "The email copy didn't send" : "Not emailed (email not switched on)"}</span>
                 </div>
                 <p className="mt-3 whitespace-pre-line text-slate-800">{m.message}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -75,7 +76,7 @@ export default function MessagesPage({ searchParams }: PageProps<"/admin/message
   return (
     <>
       <PageHeader title="Messages" subtitle={emailReady() ? "From the Contact form. Each one is also emailed to you." : "From the Contact form on your website. Email copies start once email sending is switched on."} />
-      <Suspense fallback={<PageSkeleton />}><List searchParams={searchParams as Promise<{ tab?: string }>} /></Suspense>
+      <Suspense fallback={<PageSkeleton />}><List searchParams={searchParams as Promise<{ tab?: string; m?: string }>} /></Suspense>
     </>
   );
 }

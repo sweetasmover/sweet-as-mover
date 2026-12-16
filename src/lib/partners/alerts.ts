@@ -1,9 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { emailReady, sendEmail } from "../email";
+import { SITE_URL, emailReady, sendEmail } from "../email";
 import { alertRecipients, jobAlertText, type AlertOffer, type AlertPartner } from "./alertText";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sweet-as-mover.vercel.app";
 
 /** Partner alerts need email switched on (see lib/email.ts) and PARTNER_ALERTS=on. */
 export function emailAlertsReady() {

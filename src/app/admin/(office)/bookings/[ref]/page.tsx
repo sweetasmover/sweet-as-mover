@@ -65,6 +65,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         title={b.customers?.full_name ?? b.reference}
         subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{b.reference}</span><StatusBadge status={b.status} /><ServiceBadge service={b.service} />{b.is_test && <TestBadge />}<span className="text-slate-400">· received {nzTime(b.created_at)}</span></span>}
         actions={<>
+          {["request", "needs_review"].includes(b.status) && <a href={b.service === "fixed" ? "#approve" : "#status-card"} className={btn.accent}>{b.service === "fixed" ? "Approve price" : "Update status"}</a>}
           {tel && <a href={`tel:${tel}`} className={btn.secondary}><Phone aria-hidden className="h-4 w-4" />Call</a>}
           {tel && <a href={`sms:${tel}`} className={btn.secondary}><MessageSquare aria-hidden className="h-4 w-4" />Text</a>}
           {b.customers?.email && <a href={`mailto:${b.customers.email}?subject=${encodeURIComponent(`Your Sweet as Mover booking ${b.reference}`)}`} className={btn.secondary}><Mail aria-hidden className="h-4 w-4" />Email</a>}
@@ -164,7 +165,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <Card title="Status">
+          <div id="status-card" className="scroll-mt-24"><Card title="Status">
             <form action={updateStatus} className="space-y-3">
               <input type="hidden" name="id" value={b.id} />
               <label className="sr-only" htmlFor="status">Status</label>
@@ -173,7 +174,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
               </select>
               <button className={`${btn.primary} w-full`}>Update status</button>
             </form>
-          </Card>
+          </Card></div>
 
           <Card title="Moving date">
             {customerWants && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Customer asked for: <strong>{customerWants}</strong>. Set the day you agree with them.</p>}
@@ -222,7 +223,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
           </Card>
 
           {b.service !== "helpers" && (
-            <Card title="Approve a fixed price">
+            <div id="approve" className="scroll-mt-24"><Card title="Approve a fixed price">
               <form action={approveQuote} className="space-y-3">
                 <input type="hidden" name="id" value={b.id} />
                 <label className="block text-sm font-medium text-slate-700" htmlFor="total">Total (NZD)</label>
@@ -230,9 +231,9 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
                 <label className="block text-sm font-medium text-slate-700" htmlFor="reason">Reason for any change</label>
                 <input id="reason" name="reason" className={field} />
                 <button className={`${btn.accent} w-full`}>Approve as new version</button>
-                <p className="text-xs text-slate-500">Earlier versions stay in the history. No email is sent yet.</p>
+                <p className="text-xs text-slate-500">Earlier versions stay in the history. The customer isn&apos;t emailed: call or email them with the price.</p>
               </form>
-            </Card>
+            </Card></div>
           )}
         </aside>
       </div>

@@ -7,6 +7,9 @@ import { getPricing } from "@/lib/getPricing";
 import { todayNZ } from "@/lib/dates";
 import { LIVE_BOOKINGS } from "@/lib/supabase/env";
 import { adminClient, hasServiceKey } from "@/lib/supabase/admin";
+import { OFFICE_EMAIL, SITE_URL, emailReady, sendEmail } from "@/lib/email";
+import { bookingAlert } from "@/lib/officeAlert";
+import type { RequestInput } from "@/lib/booking/schema";
 
 export type SubmitResult =
   | { ok: true; reference: string; saved: boolean; isTest: boolean }
@@ -96,9 +99,29 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
   try {
     const { data, error } = await adminClient().rpc("create_booking_request", { p: full });
     if (error || !data?.[0]) throw error ?? new Error("no data");
-    return { ok: true, reference: data[0].reference as string, saved: true, isTest };
+    const reference = data[0].reference as string;
+    await emailOffice(data[0].booking_id as string, r, {
+      reference, isTest, totalCents: (payload.quote as { totalCents: number | null }).totalCents ?? null,
+      reviewReasons: payload.reviewReasons as string[],
+      itemCount: (payload.items as { quantity: number }[] | undefined)?.reduce((n, i) => n + i.quantity, 0),
+    });
+    return { ok: true, reference, saved: true, isTest };
   } catch (e) {
     console.error("create_booking_request failed", (e as Error)?.message);
     return { ok: false, error: "Sorry, we couldn't save your request. Please try again or call us." };
+  }
+}
+
+/**
+ * Tells the office about a saved booking and notes the result in its activity list. Awaited on purpose (work left
+ * until after the response isn't guaranteed to run), and it never throws: the booking is already safe.
+ */
+async function emailOffice(bookingId: string, r: RequestInput, b: Parameters<typeof bookingAlert>[0]) {
+  if (!emailReady()) return;
+  try {
+    const sent = await sendEmail({ to: OFFICE_EMAIL, replyTo: r.contact.email, ...bookingAlert(b, r, SITE_URL) });
+    await adminClient().from("audit_events").insert({ booking_id: bookingId, event: sent ? "office_emailed" : "office_email_failed", data: {} });
+  } catch (e) {
+    console.error("Booking alert failed", (e as Error)?.message);
   }
 }

@@ -23,7 +23,7 @@ function friendly(msg: string, status?: number): string {
   return "Something went wrong. Please try again.";
 }
 
-export function LoginForm({ notice, portal = "admin" }: { notice?: string; portal?: "admin" | "partner" }) {
+export function LoginForm({ notice, next, portal = "admin" }: { notice?: string; next?: string; portal?: "admin" | "partner" }) {
   const partner = portal === "partner";
   const home = partner ? "/partner/dashboard" : "/admin";
   const setPasswordPath = partner ? "/partner/set-password" : "/admin/set-password";
@@ -53,7 +53,7 @@ export function LoginForm({ notice, portal = "admin" }: { notice?: string; porta
         if (!password) return setError("Please enter your password.");
         const { error } = await sb.auth.signInWithPassword({ email: e(), password });
         if (error) return setError(friendly(error.message, error.status));
-        return goToDashboard(home);
+        return goToDashboard(next ?? home);
       }
       if (mode === "signup") {
         if (name.trim().length < 2) return setError("Please enter your full name.");
@@ -86,7 +86,7 @@ export function LoginForm({ notice, portal = "admin" }: { notice?: string; porta
     const { error } = await browserClient().auth.verifyOtp({ email: e(), token, type: sent === "forgot" ? "recovery" : "email" });
     setBusy(false);
     if (error) return setError("That code didn't work. Check it, or request a new email.");
-    goToDashboard(sent === "forgot" ? setPasswordPath : home);
+    goToDashboard(sent === "forgot" ? setPasswordPath : next ?? home);
   }
 
   const titles: Record<Mode, string> = partner
