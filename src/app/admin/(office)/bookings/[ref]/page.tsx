@@ -191,7 +191,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
                     <p className="text-base font-bold text-slate-900">{q.total_cents != null ? formatNZD(q.total_cents) : "No price yet"}</p>
                   </div>
                   <ul className="mt-2 space-y-0.5 text-slate-700">{q.lines.map((l) => <li key={l.label} className="flex justify-between gap-4"><span>{l.label}{l.note ? <span className="text-slate-500"> ({l.note})</span> : null}</span><span>{l.cents != null ? formatNZD(l.cents) : "on request"}</span></li>)}</ul>
-                  <p className="mt-2 text-xs text-slate-500">Deposit {formatNZD(q.deposit_cents)} · {nzTime(q.created_at)}</p>
+                  <p className="mt-2 text-xs text-slate-500">{q.deposit_cents != null ? `Standard deposit would be ${formatNZD(q.deposit_cents)} · ` : ""}{nzTime(q.created_at)}</p>
                 </li>
               ))}
             </ol>

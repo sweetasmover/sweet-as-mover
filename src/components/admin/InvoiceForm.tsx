@@ -28,10 +28,9 @@ export function InvoiceForm(p: Props) {
   const [preview, setPreview] = useState(false);
   const t = p.templates.find((x) => x.id === s.tid);
   const amountCents = Math.round(Number(s.amount) * 100) || 0;
-  const paid = 0;
   const mail = t
     ? invoiceEmail(p.name, p.facts, { kind: t.kind, amountCents, dueDate: s.due, number: "INV-0000", url: p.isTest ? null : "https://in.xero.com/", note: s.note }, { phone: p.phone })
-    : bookingConfirmed(p.name, p.facts, paid, { phone: p.phone });
+    : bookingConfirmed(p.name, p.facts, 0, { phone: p.phone });
   const radio = (id: string, title: string, sub: string, disabled = false) => (
     <label key={id || "none"} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${s.tid === id ? "border-brand-blue bg-sky-50" : "border-slate-200"} ${disabled ? "opacity-50" : "cursor-pointer"}`}>
       <input type="radio" name="template" value={id} checked={s.tid === id} disabled={disabled} onChange={() => setS(defaults(id))} className="mt-0.5 h-4 w-4 accent-brand-blue" />
@@ -65,7 +64,7 @@ export function InvoiceForm(p: Props) {
       <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)} className={`${btn.secondary} w-full`}>{preview ? "Hide preview" : "Preview what they'll get"}</button>
       {preview && (
         <div className="space-y-3 rounded-lg border border-slate-200 p-3 text-sm">
-          {sendEmail ? <><p><span className="font-semibold">Email subject:</span> {mail.subject}</p><iframe title="Email preview" sandbox="" srcDoc={mail.html} className="pointer-events-none h-[560px] w-full rounded border border-slate-200" /></> : <p>No email will be sent.</p>}
+          {sendEmail ? <><p><span className="font-semibold">Email subject:</span> {mail.subject}</p><iframe title="Email preview" sandbox="" srcDoc={mail.html} className="h-[560px] w-full rounded border border-slate-200" /></> : <p>No email will be sent.</p>}
           {t && <div><p className="font-semibold">On the Xero invoice</p><p className="mt-1 whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{describe(t, p.facts)}</p></div>}
         </div>
       )}
