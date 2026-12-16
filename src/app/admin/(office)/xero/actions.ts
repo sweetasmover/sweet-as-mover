@@ -7,6 +7,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { userClient } from "@/lib/supabase/server";
 import { deleteXeroLink, getXeroLink, noteXeroError, revoke } from "@/lib/xero/client";
 import { checkPayments } from "@/lib/xero/invoices";
+import { prepareReminders } from "@/lib/xero/reminders";
 
 async function manager() {
   const me = await requireOffice();
@@ -51,7 +52,7 @@ export async function saveAccount(f: FormData) {
 export async function checkNow() {
   await requireOffice();
   let x = "checked";
-  try { await checkPayments(); } catch (e) { await noteXeroError((e as Error).message); x = "problem"; }
+  try { await checkPayments(); await prepareReminders(); } catch (e) { await noteXeroError((e as Error).message); x = "problem"; }
   revalidatePath("/admin/bookings");
   redirect(`/admin/xero?x=${x}`);
 }

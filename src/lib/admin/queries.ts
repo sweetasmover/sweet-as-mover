@@ -39,3 +39,11 @@ export async function countNewMessages(): Promise<number> {
   const { count } = await sb.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new");
   return count ?? 0;
 }
+
+/** Balance reminders waiting for the office to approve or skip. */
+export async function countReminders(): Promise<number> {
+  const sb = await userClient();
+  const { count } = await sb.from("invoice_reminders").select("id, booking_invoices!inner(status, bookings!inner(status))", { count: "exact", head: true })
+    .eq("status", "pending").eq("booking_invoices.status", "open").not("booking_invoices.bookings.status", "in", "(cancelled,expired)");
+  return count ?? 0;
+}

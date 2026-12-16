@@ -35,3 +35,18 @@ export function messageAlert(m: { id: string | null; name: string; email: string
     }),
   };
 }
+
+export function reminderAlert(list: { name: string; number: string | null; leftCents: number; daysLate: number }[], siteUrl: string): BuiltEmail {
+  const n = `${list.length} payment reminder${list.length === 1 ? "" : "s"}`;
+  return {
+    subject: `${n} waiting for your OK`,
+    ...layout({
+      heading: `${n} waiting for your OK`,
+      intro: "Nothing has been sent to the customer. Check each one, then approve or skip it.",
+      rows: list.map((r) => [r.number ?? "Invoice", `${oneLine(r.name)}: ${formatNZD(r.leftCents)}, ${r.daysLate} day${r.daysLate === 1 ? "" : "s"} late`]),
+      button: { label: "Check reminders", url: `${base(siteUrl)}/admin/reminders` },
+      box: { title: "Before you approve", lines: ["Check your bank and match any payment in Xero first."] },
+      footer: "Sent by your website to the office only.",
+    }),
+  };
+}

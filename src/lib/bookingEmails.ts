@@ -47,3 +47,18 @@ export function invoiceEmail(name: string, f: InvoiceFacts, i: { kind: InvoiceKi
     }),
   };
 }
+
+/** A reminder for an unpaid balance. Only sent after the office approves it. */
+export function balanceReminder(name: string, f: InvoiceFacts, i: { leftCents: number; paidCents: number; dueDate: string; number: string | null; url: string | null; note: string }, o: Office): BuiltEmail {
+  return {
+    subject: `Payment reminder: ${formatNZD(i.leftCents)} for your move (${f.reference})`,
+    ...layout({
+      heading: "Payment reminder",
+      intro: `${hello(name)}, this is a friendly reminder that ${formatNZD(i.leftCents)} for your move was due on ${formatNZDate(i.dueDate)}.${i.note.trim() ? ` ${oneLine(i.note)}` : ""}`,
+      button: i.url ? { label: "View invoice", url: i.url } : undefined,
+      rows: [["Invoice", i.number ?? ""], ["Left to pay", `${formatNZD(i.leftCents)} including GST`], ["Paid so far", i.paidCents > 0 ? formatNZD(i.paidCents) : ""], ["Was due", formatNZDate(i.dueDate)], ...jobRows(f)],
+      box: { title: "How to pay", lines: ["Payment details are on the invoice.", `Please use ${i.number ?? f.reference} as the payment reference.`] },
+      footer: foot(o),
+    }),
+  };
+}
