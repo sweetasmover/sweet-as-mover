@@ -16,7 +16,9 @@ const CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET ?? "").trim();
 export const CALENDAR_ACCOUNT = (process.env.GOOGLE_CALENDAR_ACCOUNT || "info@sweetasmover.co.nz").trim().toLowerCase();
 export const CALENDAR_NAME = "Sweet as Mover jobs";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://sweet-as-mover.vercel.app";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.app.created"];
+/** Lets the website send email as the company account. It gives no access to read the inbox. */
+export const MAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.app.created", MAIL_SCOPE];
 const API = "https://www.googleapis.com/calendar/v3";
 
 export const hasGoogleConfig = () => Boolean(CLIENT_ID && CLIENT_SECRET && hasServiceKey());
@@ -29,6 +31,7 @@ export type CalendarLink = {
   connected_at: string;
   last_sync_at: string | null;
   last_error: string | null;
+  can_send_mail: boolean;
 };
 
 // ---- Sign-in (OAuth) ------------------------------------------------------
@@ -49,6 +52,7 @@ async function tokenRequest(params: Record<string, string>): Promise<TokenRespon
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params }),
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
   return (await res.json().catch(() => ({ error: `http_${res.status}` }))) as TokenResponse;
 }
@@ -132,7 +136,7 @@ async function recordResult(error: string | null) {
 }
 
 /** A fresh access token for the stored connection, or null when it is missing or Google has revoked it. */
-async function accessFor(link: CalendarLink): Promise<string | null> {
+export async function accessFor(link: CalendarLink): Promise<string | null> {
   const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: link.refresh_token });
   if (t.access_token) return t.access_token;
   await recordResult(t.error === "invalid_grant"

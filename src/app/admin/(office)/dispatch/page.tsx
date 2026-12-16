@@ -27,7 +27,7 @@ async function Dispatch({ searchParams }: { searchParams: Promise<{ tab?: string
   return (
     <DispatchView offers={(offers ?? []) as unknown as AdminOffer[]} partners={partners ?? []} payouts={(payouts ?? []) as unknown as AdminPayout[]}
       tab={sp.tab ?? "open"} notice={sp.n} today={todayNZ()} actions={{ assign: assignOffer, cancel: cancelOffer, complete: completeOffer, recordPayout }}
-      alerts={{ held: held ?? 0, sent: sent ?? 0, emailOn: emailAlertsReady() }} />
+      alerts={{ held: held ?? 0, sent: sent ?? 0, emailOn: await emailAlertsReady() }} />
   );
 }
 

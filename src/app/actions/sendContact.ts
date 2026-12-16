@@ -32,7 +32,7 @@ export async function sendContact(_: ContactState, f: FormData): Promise<Contact
     // Not saved, but if the email goes out the message still reaches the office.
     return (await email(null)) ? { ok: true } : { error: "Sorry, your message didn't send. Please try again, or call us." };
   }
-  if (emailReady()) {
+  if (await emailReady()) {
     const sent = await email(id as string);
     if (hasServiceKey()) await adminClient().from("contact_messages").update({ email_status: sent ? "sent" : "failed" }).eq("id", id as string);
   }

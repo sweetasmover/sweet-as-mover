@@ -4,8 +4,8 @@ import { SITE_URL, emailReady, sendEmail } from "../email";
 import { alertRecipients, jobAlertText, type AlertOffer, type AlertPartner } from "./alertText";
 
 /** Partner alerts need email switched on (see lib/email.ts) and PARTNER_ALERTS=on. */
-export function emailAlertsReady() {
-  return emailReady() && process.env.PARTNER_ALERTS === "on";
+export async function emailAlertsReady() {
+  return process.env.PARTNER_ALERTS === "on" && (await emailReady());
 }
 
 /** Queues alerts for a new job offer, then sends the email ones if sending is switched on. Returns how many were queued. */
@@ -18,7 +18,7 @@ export async function queueJobAlerts(sb: SupabaseClient, offerId: string, offer:
     ...r, offer_id: offerId, subject: r.channel === "email" ? text.subject : null, body: r.channel === "email" ? text.body : text.sms,
   }));
   const { data: queued } = await sb.from("partner_notifications").insert(rows).select("id, channel, recipient, subject, body");
-  if (queued && emailAlertsReady()) await sendEmails(sb, queued.filter((q) => q.channel === "email"));
+  if (queued && (await emailAlertsReady())) await sendEmails(sb, queued.filter((q) => q.channel === "email"));
   return rows.length;
 }
 

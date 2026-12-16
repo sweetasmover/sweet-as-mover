@@ -8,7 +8,6 @@ import { userClient } from "@/lib/supabase/server";
 import { Card, EmptyState, PageHeader, PageSkeleton, btn } from "@/components/admin/ui";
 import { CONTACT_TOPICS } from "@/lib/contact";
 import { ago } from "@/lib/admin/overview";
-import { emailReady } from "@/lib/email";
 import { setMessageStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Messages", robots: { index: false } };
@@ -52,7 +51,7 @@ async function List({ searchParams }: { searchParams: Promise<{ tab?: string; m?
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{m.name}<span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${tone[m.status]}`}>{label[m.status]}</span></p>
                     <p className="text-sm text-slate-500">{topic} · {ago(m.created_at)} · {m.email}{m.phone ? ` · ${m.phone}` : ""}</p>
                   </div>
-                  <span className="text-xs text-slate-400">{m.email_status === "sent" ? "Also emailed to you" : m.email_status === "failed" ? "The email copy didn't send" : "Not emailed (email not switched on)"}</span>
+                  <span className="text-xs text-slate-400">{m.email_status === "sent" ? "Also emailed to you" : m.email_status === "failed" ? "The email copy didn't send" : "Not emailed"}</span>
                 </div>
                 <p className="mt-3 whitespace-pre-line text-slate-800">{m.message}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -75,7 +74,7 @@ async function List({ searchParams }: { searchParams: Promise<{ tab?: string; m?
 export default function MessagesPage({ searchParams }: PageProps<"/admin/messages">) {
   return (
     <>
-      <PageHeader title="Messages" subtitle={emailReady() ? "From the Contact form. Each one is also emailed to you." : "From the Contact form on your website. Email copies start once email sending is switched on."} />
+      <PageHeader title="Messages" subtitle="From the Contact form on your website" />
       <Suspense fallback={<PageSkeleton />}><List searchParams={searchParams as Promise<{ tab?: string; m?: string }>} /></Suspense>
     </>
   );

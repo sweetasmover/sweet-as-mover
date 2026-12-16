@@ -60,7 +60,7 @@ async function GoogleCalendar({ searchParams }: { searchParams: Promise<SP> }) {
             {canManage
               ? <a href="/admin/google/connect" className={btn.primary}><CalendarCheck aria-hidden className="h-4 w-4" />Connect Google Calendar</a>
               : <p className="text-slate-500">Ask the owner or an admin to connect it.</p>}
-            <p className="text-xs text-slate-500">You&apos;ll sign in to Google as {CALENDAR_ACCOUNT}. The website can only see and change the calendar it creates, never your other calendars or email.</p>
+            <p className="text-xs text-slate-500">You&apos;ll sign in to Google as {CALENDAR_ACCOUNT}. The website can only change the calendar it creates and send email as this account. It can never read your inbox or see your other calendars.</p>
           </div>
         ) : (
           <div className="space-y-4 text-sm text-slate-700">
@@ -69,6 +69,7 @@ async function GoogleCalendar({ searchParams }: { searchParams: Promise<SP> }) {
               <div><dt className="text-xs text-slate-500">Calendar</dt><dd className="font-medium text-slate-900">{CALENDAR_NAME}</dd></div>
               <div><dt className="text-xs text-slate-500">Connected</dt><dd>{when(link.connected_at)}{link.connected_by_name ? ` by ${link.connected_by_name}` : ""}</dd></div>
               <div><dt className="text-xs text-slate-500">Last update sent</dt><dd>{link.last_sync_at ? when(link.last_sync_at) : "Not yet"}</dd></div>
+              <div><dt className="text-xs text-slate-500">Booking and enquiry emails</dt><dd>{link.can_send_mail ? "On" : "Off: press Reconnect and allow sending email"}</dd></div>
             </dl>
             {link.last_error && (
               <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900"><AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />{link.last_error}</p>

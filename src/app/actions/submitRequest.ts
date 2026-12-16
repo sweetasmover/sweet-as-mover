@@ -117,7 +117,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
  * until after the response isn't guaranteed to run), and it never throws: the booking is already safe.
  */
 async function emailOffice(bookingId: string, r: RequestInput, b: Parameters<typeof bookingAlert>[0]) {
-  if (!emailReady()) return;
+  if (!(await emailReady())) return;
   try {
     const sent = await sendEmail({ to: OFFICE_EMAIL, replyTo: r.contact.email, ...bookingAlert(b, r, SITE_URL) });
     await adminClient().from("audit_events").insert({ booking_id: bookingId, event: sent ? "office_emailed" : "office_email_failed", data: {} });

@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOffice } from "@/lib/admin/auth";
 import {
-  CALENDAR_ACCOUNT, calendarExists, createJobsCalendar, emailFromIdToken, exchangeCode, getLink, hasGoogleConfig, revokeToken, saveLink, syncAll,
+  CALENDAR_ACCOUNT, MAIL_SCOPE, calendarExists, createJobsCalendar, emailFromIdToken, exchangeCode, getLink, hasGoogleConfig, revokeToken, saveLink, syncAll,
 } from "@/lib/google/calendar";
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       ? previous.calendar_id
       : await createJobsCalendar(t.access_token);
     // No revoking the old token here: Google revokes the whole grant, which would cut off the new token too.
-    await saveLink({ account_email: email, calendar_id: calendarId, refresh_token: t.refresh_token, connected_by: me.userId, connected_by_name: me.name });
+    await saveLink({ account_email: email, calendar_id: calendarId, refresh_token: t.refresh_token, connected_by: me.userId, connected_by_name: me.name, can_send_mail: t.scope.split(" ").includes(MAIL_SCOPE) });
   } catch (e) {
     console.error("Google Calendar connect failed", (e as Error).message);
     return page("failed");
