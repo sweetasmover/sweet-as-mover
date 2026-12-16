@@ -9,16 +9,17 @@ const nav = [
   { href: "/about", label: "About us" },
   { href: "/reviews", label: "Reviews" },
   { href: "/contact", label: "Contact" },
+  { href: "/manage-booking", label: "Manage my booking" },
 ];
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-4">
         <Link href="/" className="flex items-center gap-2" aria-label="Sweet as Mover home">
           <Image src="/images/logo.png" alt="Sweet as Mover logo" width={64} height={64} priority className="h-14 w-14" />
-          <span className="text-lg font-extrabold tracking-tight">Sweet as Mover</span>
+          <span className="text-base font-extrabold leading-tight tracking-tight sm:text-lg sm:leading-tight">Sweet as Mover</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-5 whitespace-nowrap lg:flex">
           {nav.map((n) => (
@@ -26,13 +27,13 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
-          <Link href="/manage-booking" className="rounded-full border-2 border-brand-blue px-4 py-2 font-semibold text-brand-blue hover:bg-brand-blue hover:text-white">
-            Manage my booking
+          <Link href="/quote" className="rounded-full bg-brand-orange px-5 py-2.5 font-bold text-brand-ink hover:brightness-95">
+            Get Instant Quote
           </Link>
         </nav>
         <div className="flex items-center gap-2 lg:hidden">
-          <Link href="/manage-booking" className="rounded-full border-2 border-brand-blue px-3 py-2 text-sm font-semibold text-brand-blue">
-            Manage booking
+          <Link href="/quote" className="flex min-h-11 items-center whitespace-nowrap rounded-full bg-brand-orange px-3 text-sm font-bold text-brand-ink">
+            Get Instant Quote
           </Link>
           <button
             type="button"
