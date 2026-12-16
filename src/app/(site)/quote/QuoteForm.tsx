@@ -40,6 +40,7 @@ export function QuoteForm() {
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
   const [done, setDone] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [isTest, setIsTest] = useState(true);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -48,7 +49,7 @@ export function QuoteForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "fixed", stops: s.stops, when: s.when, contact: s.contact, qty: s.qty, custom: s.custom, termsAccepted: s.termsAccepted });
-      if (res.ok) { setSaved(res.saved); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -122,7 +123,7 @@ export function QuoteForm() {
 
   if (done)
     return (
-      <Submitted saved={saved} reference={done} heading="Quote request received" onReset={() => { setS(initial); setDone(null); }}>
+      <Submitted saved={saved} isTest={isTest} reference={done} heading="Quote request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
         <p>{count} items, about {volume} m³.</p>
@@ -160,7 +161,7 @@ export function QuoteForm() {
         <li className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>Truck and movers included</li>
         <li className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>No deposit until we confirm your price</li>
       </ul>
-      <p className="mt-3 text-xs text-neutral-500">Example prices for preview only. {pc.gstNote}. Valid {pc.fixed.quoteValidDays} days once confirmed.</p>
+      <p className="mt-3 text-xs text-neutral-500">{pc.gstNote}. Valid {pc.fixed.quoteValidDays} days once confirmed.</p>
     </aside>
   );
 

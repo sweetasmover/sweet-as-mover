@@ -26,7 +26,7 @@ export async function SiteFooter() {
             <li><Link href="/manage-booking" className="underline">Manage my booking</Link></li>
             <li><Link href="/reviews" className="underline">Customer reviews</Link></li>
             <li><Link href="/become-a-partner" className="underline">Become a Moving Partner</Link></li>
-            <li><span>Terms and privacy (coming soon)</span></li>
+            <li><Link href="/privacy" className="underline">Privacy</Link></li>
           </ul>
         </div>
       </div>

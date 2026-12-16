@@ -42,7 +42,7 @@ export function PriceSummary({ title, estimate, ready, children, inclusions }: {
           {inclusions.map((i) => <li key={i} className="flex gap-2"><span aria-hidden className="text-brand-orange">✓</span>{i}</li>)}
         </ul>
       )}
-      <p className="mt-4 text-xs text-neutral-500">Example prices for preview only. {pc.gstNote}.</p>
+      <p className="mt-4 text-xs text-neutral-500">{pc.gstNote}.</p>
       {children}
     </aside>
   );

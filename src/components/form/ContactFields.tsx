@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { TextField } from "./Fields";
 
 export type Contact = { name: string; email: string; phone: string; notes: string };
@@ -26,6 +27,7 @@ export function ContactFields({ value, onChange, errors, notesLabel = "Notes for
       <div className="sm:col-span-2">
         <TextField label={notesLabel} value={value.notes} onChange={set("notes")} multiline />
       </div>
+      <p className="text-xs text-neutral-600 sm:col-span-2">We use your details to quote and arrange your move. See our <Link href="/privacy" target="_blank" className="underline">privacy page</Link>.</p>
     </div>
   );
 }

@@ -27,7 +27,7 @@ async function Editor() {
 export default function PricingPage() {
   return (
     <>
-      <PageHeader title="Pricing and rates" subtitle="Demo rates until you approve them for launch. Saving creates a new version; quotes already given don't change." />
+      <PageHeader title="Pricing and rates" subtitle="These are the prices customers see. Saving creates a new version; quotes already given don't change." />
       <Suspense fallback={<PageSkeleton />}><Editor /></Suspense>
     </>
   );

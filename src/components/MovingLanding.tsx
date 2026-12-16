@@ -193,7 +193,7 @@ export async function MovingLanding() {
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-brand-yellow/30 p-6 md:flex-row md:items-center">
           <div>
             <h2 id="manage-heading" className="text-2xl font-black">Already booked?</h2>
-            <p className="text-neutral-700">Check your booking, change the details or update your items.</p>
+            <p className="text-neutral-700">Call or email us to check, change or cancel your booking.</p>
           </div>
           <Link href="/manage-booking" className="rounded-full bg-brand-ink px-6 py-3 text-lg font-bold text-white hover:bg-neutral-800">
             Manage my booking

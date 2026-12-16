@@ -1,11 +1,10 @@
-// Demo settings pending owner approval. Not live rates.
+// Default rates, approved by the owner for launch on 17 Dec 2026. Rates saved in SAM Office override these.
 // Money is stored in integer cents. `null` means "not priced yet": never show it as $0.
-export const DEMO_MODE = true;
 
 export const settings = {
   currency: "NZD",
   timezone: "Pacific/Auckland",
-  gstNote: "GST treatment to be confirmed",
+  gstNote: "Prices include GST",
   hourly: {
     // Rate per hour for truck + crew, by tier and number of movers.
     rates: {
@@ -52,7 +51,7 @@ export function formatHours(h: number): string {
   return `${whole} h ${mins} min`;
 }
 
-// Fixed price model (demo calibration, owner to approve). Every fixed quote is provisional
+// Fixed price model (approved for launch 17 Dec 2026). Every fixed quote is provisional
 // and needs office review until tested against 30–50 completed jobs.
 export const fixedPrice = {
   crewRateCentsPerHour: 14000, // truck + 2 movers, same as Standard hourly

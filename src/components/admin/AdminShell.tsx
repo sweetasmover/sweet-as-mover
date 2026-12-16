@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ExternalLink, FlaskConical, KeyRound, LogOut } from "lucide-react";
 import { BottomNav, BottomNavStatic, SideNav, SideNavStatic } from "./AdminNav";
 import { Initials } from "./ui";
+import { LIVE_BOOKINGS } from "@/lib/supabase/env";
 
 export type ShellUser = { name: string; role: string };
 
@@ -53,9 +54,9 @@ export function AdminShell({ user, badges, signOut, children }: { user: Promise<
       </header>
 
       <div className="lg:pl-64">
-        <div className="flex items-center justify-center gap-2 bg-yellow-100 px-4 py-1.5 text-center text-xs font-medium text-yellow-900">
+        {!LIVE_BOOKINGS && <div className="flex items-center justify-center gap-2 bg-yellow-100 px-4 py-1.5 text-center text-xs font-medium text-yellow-900">
           <FlaskConical aria-hidden className="h-3.5 w-3.5 shrink-0" />Test mode: website bookings are saved as tests, and no payments or customer emails are sent.
-        </div>
+        </div>}
         <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
       </div>
 

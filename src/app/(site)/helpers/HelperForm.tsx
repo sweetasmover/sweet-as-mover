@@ -21,6 +21,7 @@ export function HelperForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [isTest, setIsTest] = useState(true);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -29,7 +30,7 @@ export function HelperForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "helpers", helpers: s.helpers, hours: s.hours, packing: s.packing, address: s.address, when: s.when, contact: s.contact });
-      if (res.ok) { setSaved(res.saved); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -58,7 +59,7 @@ export function HelperForm() {
 
   if (done)
     return (
-      <Submitted saved={saved} reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
+      <Submitted saved={saved} isTest={isTest} reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.helpers} helper{s.helpers === 1 ? "" : "s"} for about {s.hours} hours{s.packing ? ", including packing" : ""}.</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}, {s.address}.</p>
         <p className="text-xl font-black">Estimated total {formatNZD(est.totalCents)}</p>

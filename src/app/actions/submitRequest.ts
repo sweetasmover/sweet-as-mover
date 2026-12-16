@@ -15,7 +15,7 @@ export type SubmitResult =
   | { ok: true; reference: string; saved: boolean; isTest: boolean }
   | { ok: false; error: string };
 
-const TERMS_VERSION = "draft-2026-12";
+const TERMS_VERSION = "2026-12";
 
 /** Saves a quote or booking request. Prices are recomputed here; browser totals are ignored. */
 export async function submitRequest(raw: unknown): Promise<SubmitResult> {
