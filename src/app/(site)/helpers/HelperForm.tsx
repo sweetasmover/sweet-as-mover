@@ -96,7 +96,7 @@ export function HelperForm() {
 
         <div className="rounded-2xl border-2 border-neutral-200 p-5">
           <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
-          <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({pc.depositPercent}%). Final amount is based on the actual time worked.</p>
+          <p className="text-sm text-neutral-600">Deposit, if needed: {formatNZD(est.depositCents)} ({pc.depositPercent}%). Final amount is based on the actual time worked.</p>
           {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
           <button type="submit" disabled={pending} className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow disabled:opacity-60">
             Request my helpers

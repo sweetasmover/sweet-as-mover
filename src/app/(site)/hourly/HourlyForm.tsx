@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { hourlyEstimate, type HourlyInput } from "@/lib/pricing";
+import { hourlyEstimate, longDistance, type HourlyInput } from "@/lib/pricing";
+import { tripType } from "@/lib/tripDistance";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { DEFAULT_PRICING } from "@/lib/pricingConfig";
@@ -61,7 +62,8 @@ export function HourlyForm() {
   }
   const pc = usePricing();
   const cfg = pc.hourly;
-  const est = hourlyEstimate(s, pc);
+  const { far } = tripType(s.stops.map((x) => x.address));
+  const est = far ? longDistance(hourlyEstimate(s, pc)) : hourlyEstimate(s, pc);
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
   const rateFor = (tier: State["tier"]) => cfg.rates[tier]?.[String(s.movers)] ?? null;
 
@@ -154,11 +156,11 @@ export function HourlyForm() {
 
         <div className="rounded-2xl border-2 border-neutral-200 p-5">
           {est.needsQuote ? (
-            <p className="text-lg">Some options you picked don&apos;t have a set price yet, so we&apos;ll confirm the price with you.</p>
+            <p className="text-lg">{far ? "This is a long-distance move, so we'll work out the price and contact you." : "Some options you picked don't have a set price yet, so we'll confirm the price with you."}</p>
           ) : (
             <>
               <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
-              <p className="text-sm text-neutral-600">Deposit {formatNZD(est.depositCents)} ({pc.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
+              <p className="text-sm text-neutral-600">Deposit, if needed: {formatNZD(est.depositCents)} ({pc.depositPercent}%). Estimated balance {formatNZD(est.balanceCents)}.</p>
             </>
           )}
           {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
@@ -169,7 +171,7 @@ export function HourlyForm() {
       </div>
 
       <div id="price" className="lg:sticky lg:top-24 lg:self-start">
-        <PriceSummary title="Hourly estimate" estimate={est} ready
+        <PriceSummary title="Hourly estimate" estimate={est} ready quoteNote={far ? "This is a long-distance move, so we'll work out the price and contact you." : undefined}
           inclusions={["Truck and movers included", "Loading, transport and unloading", "Charged on actual time taken"]} />
       </div>
       <MobilePriceBar estimate={est} ready targetId="price" />

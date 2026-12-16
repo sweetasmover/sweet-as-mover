@@ -8,9 +8,18 @@ import { userClient } from "@/lib/supabase/server";
 import { formatNZD } from "@/lib/settings";
 import { START_TIMES, formatNZDate } from "@/lib/dates";
 import { ALL_STATUSES, statusLabels } from "@/lib/admin/labels";
-import { AlertTriangle, ClipboardList, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
 import { Card, PageHeader, ServiceBadge, StatusBadge, TestBadge, btn, field } from "@/components/admin/ui";
 import { addNote, approveQuote, assignResources, releaseResources, setMoveDate, updateStatus } from "../../actions";
+import { after } from "next/server";
+import { InvoiceForm, InvoiceList } from "@/components/admin/InvoiceForm";
+import { todayNZ } from "@/lib/dates";
+import { emailReady } from "@/lib/email";
+import { getSite } from "@/lib/getSite";
+import { tripType } from "@/lib/tripDistance";
+import { getXeroLink, hasXeroConfig } from "@/lib/xero/client";
+import { suggestFor, xeroUrl, type BookingInvoice, type InvoiceFacts, type InvoiceTemplate } from "@/lib/xero/invoice";
+import { checkPaymentsIfDue } from "@/lib/xero/invoices";
 import { nzClock, parseRange, to24h } from "@/lib/admin/nzTime";
 
 export const metadata: Metadata = { title: "Booking", robots: { index: false } };
@@ -18,22 +27,38 @@ export const metadata: Metadata = { title: "Booking", robots: { index: false } }
 const nzTime = (iso: string) =>
   new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
+const DONE: Record<string, { ok: boolean; text: string }> = {
+  confirmed: { ok: true, text: "Booking confirmed. No email was sent." },
+  confirmed_sent: { ok: true, text: "Booking confirmed and the customer has been emailed." },
+  confirmed_unsent: { ok: false, text: "Booking confirmed, but the email didn't send. Please contact the customer." },
+  invoiced: { ok: true, text: "Invoice created in Xero. No email was sent." },
+  invoiced_sent: { ok: true, text: "Invoice created in Xero and emailed to the customer." },
+  invoiced_unsent: { ok: false, text: "The invoice is in Xero, but the email didn't send. Press Email again, or contact the customer." },
+  resent: { ok: true, text: "Invoice emailed again." },
+  cancelled: { ok: true, text: "Invoice cancelled in Xero. The customer wasn't told." },
+  paid: { ok: true, text: "Paid. Xero has the payment." },
+  unpaid: { ok: true, text: "No full payment in Xero yet. It shows once the bank payment is matched to the invoice." },
+};
+
 type Line = { label: string; cents: number | null; note?: string };
 
-async function Detail({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ e?: string }> }) {
-  const [{ ref }, { e }, sb] = await Promise.all([params, searchParams, userClient()]);
+async function Detail({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ e?: string; x?: string }> }) {
+  const [{ ref }, { e, x }, sb] = await Promise.all([params, searchParams, userClient()]);
   const reference = decodeURIComponent(ref);
   // Everything loads at once; row level security protects the data and requireOffice gates the page.
-  const [, { data: b }, { data: vehicles }, { data: staff }, { data: res }] = await Promise.all([
+  const [, { data: b }, { data: vehicles }, { data: staff }, { data: res }, { data: templateRows }, xeroLink, emailOn, site] = await Promise.all([
     requireOffice(),
     sb.from("bookings")
-      .select("*, customers(*), booking_stops(*), booking_items(*), quote_versions(*), booking_notes(*), audit_events(*), payments(*)")
+      .select("*, customers(*), booking_stops(*), booking_items(*), quote_versions(*), booking_notes(*), audit_events(*), payments(*), booking_invoices(*)")
       .eq("reference", reference).maybeSingle(),
     sb.from("vehicles").select("id, name").eq("active", true).order("name"),
     sb.from("staff").select("id, full_name, role").eq("active", true).order("full_name"),
     sb.from("reservations").select("id, during, vehicles(name), staff(full_name), bookings!inner(reference)").eq("bookings.reference", reference).is("released_at", null),
+    sb.from("invoice_templates").select("*").eq("active", true).order("sort"),
+    getXeroLink(), emailReady(), getSite(),
   ]);
   if (!b) notFound();
+  after(checkPaymentsIfDue);
   const stops = [...b.booking_stops].sort((x: { position: number }, y: { position: number }) => x.position - y.position);
   const quotes = [...b.quote_versions].sort((x: { version: number }, y: { version: number }) => y.version - x.version);
   const latest = quotes[0];
@@ -46,6 +71,30 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
     : dateMode === "between" && b.move_date && dateTo ? `Any day ${formatNZDate(b.move_date)} to ${formatNZDate(dateTo)}`
     : dateMode === "flexible" && b.move_date ? `Flexible, around ${formatNZDate(b.move_date)}` : null;
   const assigned = (res ?? []) as unknown as { id: string; during: string; vehicles: { name: string } | null; staff: { full_name: string } | null }[];
+
+  const today = todayNZ();
+  const invoices = ([...b.booking_invoices] as BookingInvoice[]).filter((i) => i.status !== "creating").sort((p, q) => q.created_at.localeCompare(p.created_at));
+  const live = invoices.filter((i) => i.status !== "void");
+  const facts: InvoiceFacts = {
+    reference: b.reference, service: b.service, details, phone: b.customers?.phone ?? "", moveDate: b.move_date, startTime: b.start_time,
+    stops: stops.map((s: { kind: string; address: string }) => ({ kind: s.kind, address: s.address })), totalCents: latest?.total_cents ?? null, invoicedCents: live.reduce((n, i) => n + i.amount_cents, 0),
+  };
+  const toConfirm = ["request", "needs_review", "quoted", "held"].includes(b.status);
+  const canInvoice = ["confirmed", "in_progress", "completed"].includes(b.status);
+  let repeat = false;
+  if (toConfirm && b.customers?.email) {
+    const { count } = await sb.from("bookings").select("id, customers!inner(email)", { count: "exact", head: true }).eq("customers.email", b.customers.email)
+      .eq("is_test", false).in("status", ["confirmed", "in_progress", "completed"]).neq("id", b.id);
+    repeat = !!count;
+  }
+  const templates = (templateRows ?? []) as InvoiceTemplate[];
+  const hint = suggestFor({ service: b.service, interIsland: b.service !== "helpers" && tripType(facts.stops.map((s) => s.address)).interIsland, moveDate: b.move_date, totalCents: facts.totalCents, repeat }, today);
+  const suggestedId = (toConfirm ? templates.find((t) => t.use_for === hint.useFor) : templates.find((t) => t.kind === "balance"))?.id ?? "";
+  const formProps = {
+    bookingId: b.id, name: b.customers?.full_name ?? "", email: b.customers?.email ?? "", facts, suggestedId, connected: hasXeroConfig() && !!xeroLink, emailOn, isTest: b.is_test,
+    today, phone: site.phone, used: live.map((i) => i.kind as string),
+  };
+  const upFront = live.find((i) => i.kind !== "balance");
 
   const tel = (b.customers?.phone ?? "").replace(/[^\d+]/g, "");
   const notesAndEvents = [
@@ -65,18 +114,20 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         title={b.customers?.full_name ?? b.reference}
         subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{b.reference}</span><StatusBadge status={b.status} /><ServiceBadge service={b.service} />{b.is_test && <TestBadge />}<span className="text-slate-400">· received {nzTime(b.created_at)}</span></span>}
         actions={<>
-          {["request", "needs_review"].includes(b.status) && <a href={b.service === "fixed" ? "#approve" : "#status-card"} className={btn.accent}>{b.service === "fixed" ? "Approve price" : "Update status"}</a>}
+          {["request", "needs_review"].includes(b.status) && <a href={b.service === "fixed" ? "#approve" : "#confirm"} className={btn.accent}>{b.service === "fixed" ? "Approve price" : "Confirm booking"}</a>}
           {tel && <a href={`tel:${tel}`} className={btn.secondary}><Phone aria-hidden className="h-4 w-4" />Call</a>}
           {tel && <a href={`sms:${tel}`} className={btn.secondary}><MessageSquare aria-hidden className="h-4 w-4" />Text</a>}
           {b.customers?.email && <a href={`mailto:${b.customers.email}?subject=${encodeURIComponent(`Your Sweet as Mover booking ${b.reference}`)}`} className={btn.secondary}><Mail aria-hidden className="h-4 w-4" />Email</a>}
           <Link href={`/admin/dispatch/new?booking=${encodeURIComponent(b.reference)}`} className={btn.secondary}><Truck aria-hidden className="h-4 w-4" />Offer to a partner</Link>
         </>} />
 
+      {x && DONE[x] && <p role="status" className={`mb-5 rounded-lg px-4 py-3 text-sm font-medium ${DONE[x].ok ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{DONE[x].text}</p>}
+
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {fact("Move date", <>{b.move_date ? formatNZDate(b.move_date) : "Not set"}{customerWants && <span className="mt-0.5 block text-xs font-medium text-amber-700">Customer: {customerWants}</span>}</>)}
         {fact("Start", `${b.start_time ?? "TBC"}${b.date_flexible ? " (flexible)" : ""}`)}
         {fact("Price", <>{latest?.total_cents != null ? formatNZD(latest.total_cents) : "Quote needed"}{latest?.kind === "fixed_provisional" && <span className="ml-1 text-xs font-medium text-amber-700">provisional</span>}</>)}
-        {fact("Deposit", latest?.deposit_cents != null ? `${formatNZD(latest.deposit_cents)} · ${b.payments.length ? "recorded" : "not paid"}` : "–")}
+        {fact("Deposit", upFront ? `${formatNZD(upFront.amount_cents)} · ${upFront.status === "paid" ? "paid" : "not paid"}` : b.payments.length ? "Recorded" : "None requested")}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px] [&>*]:min-w-0">
@@ -165,6 +216,25 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          {toConfirm && (
+            <div id="confirm" className="scroll-mt-24"><Card title="Confirm booking" icon={CheckCircle2}>
+              {facts.totalCents == null && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">There&apos;s no price yet. Approve a price first so the customer sees it.</p>}
+              <InvoiceForm key={`${b.status}-${facts.totalCents}-${facts.moveDate}-${live.length}`} mode="confirm" {...formProps} why={hint.why} templates={templates.filter((t) => t.kind !== "balance")} />
+            </Card></div>
+          )}
+          {(invoices.length > 0 || canInvoice) && (
+            <Card title="Invoices" icon={Receipt}>
+              {b.status === "cancelled" && live.some((i) => i.status === "open") && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">This booking is cancelled but still has an unpaid invoice. Cancel it if it&apos;s no longer owed.</p>}
+              {invoices.length > 0 && <InvoiceList bookingId={b.id} invoices={invoices.map((i) => ({ ...i, xeroUrl: i.xero_invoice_id ? xeroUrl(i.xero_invoice_id) : null }))} today={today} emailOn={emailOn} />}
+              {canInvoice && (
+                <details className={invoices.length ? "mt-4 border-t border-slate-100 pt-3" : ""} open={b.status === "completed" && !live.some((i) => i.kind !== "deposit")}>
+                  <summary className="cursor-pointer text-sm font-semibold text-brand-blue">Send an invoice</summary>
+                  <div className="mt-3"><InvoiceForm key={`i-${facts.totalCents}-${live.length}`} mode="invoice" {...formProps} templates={[...templates].sort((p, q) => Number(q.kind === "balance") - Number(p.kind === "balance"))} /></div>
+                </details>
+              )}
+            </Card>
+          )}
+
           <div id="status-card" className="scroll-mt-24"><Card title="Status">
             <form action={updateStatus} className="space-y-3">
               <input type="hidden" name="id" value={b.id} />
@@ -172,7 +242,8 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
               <select id="status" name="status" defaultValue={b.status} className={field}>
                 {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
               </select>
-              <button className={`${btn.primary} w-full`}>Update status</button>
+              <button className={`${btn.secondary} w-full`}>Update status</button>
+              <p className="text-xs text-slate-500">Changing the status here doesn&apos;t email the customer.</p>
             </form>
           </Card></div>
 
@@ -231,7 +302,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
                 <label className="block text-sm font-medium text-slate-700" htmlFor="reason">Reason for any change</label>
                 <input id="reason" name="reason" className={field} />
                 <button className={`${btn.accent} w-full`}>Approve as new version</button>
-                <p className="text-xs text-slate-500">Earlier versions stay in the history. The customer isn&apos;t emailed: call or email them with the price.</p>
+                <p className="text-xs text-slate-500">Earlier versions stay in the history. The customer isn&apos;t emailed until you confirm the booking.</p>
               </form>
             </Card></div>
           )}
@@ -247,7 +318,7 @@ const humanVal = (v: unknown) => (typeof v === "boolean" ? (v ? "Yes" : "No") : 
 export default function BookingPage({ params, searchParams }: PageProps<"/admin/bookings/[ref]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Detail params={params} searchParams={searchParams as Promise<{ e?: string }>} />
+      <Detail params={params} searchParams={searchParams as Promise<{ e?: string; x?: string }>} />
     </Suspense>
   );
 }

@@ -3,8 +3,8 @@ import type { Estimate } from "@/lib/pricing";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "./../PricingProvider";
 
-export function PriceSummary({ title, estimate, ready, children, inclusions }: {
-  title: string; estimate: Estimate; ready: boolean; children?: React.ReactNode; inclusions?: string[];
+export function PriceSummary({ title, estimate, ready, children, inclusions, quoteNote }: {
+  title: string; estimate: Estimate; ready: boolean; children?: React.ReactNode; inclusions?: string[]; quoteNote?: string;
 }) {
   const pc = usePricing();
   const total = ready ? estimate.totalCents : null;
@@ -15,7 +15,7 @@ export function PriceSummary({ title, estimate, ready, children, inclusions }: {
         {estimate.needsQuote && ready ? "Quote needed" : formatNZD(total)}
       </p>
       {estimate.needsQuote && ready && (
-        <p className="mt-1 text-sm text-neutral-700">Some options don&apos;t have a set price yet. Send your details and we&apos;ll confirm the price with you.</p>
+        <p className="mt-1 text-sm text-neutral-700">{quoteNote ?? "Some options don't have a set price yet. Send your details and we'll confirm the price with you."}</p>
       )}
       {ready && (
         <dl className="mt-4 space-y-2 text-sm">
@@ -28,7 +28,7 @@ export function PriceSummary({ title, estimate, ready, children, inclusions }: {
           {estimate.totalCents != null && (
             <>
               <div className="flex justify-between gap-4 border-t pt-2">
-                <dt>Deposit ({pc.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(estimate.depositCents)}</dd>
+                <dt>Deposit, if needed ({pc.depositPercent}%)</dt><dd className="font-semibold">{formatNZD(estimate.depositCents)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt>Estimated balance</dt><dd className="font-semibold">{formatNZD(estimate.balanceCents)}</dd>

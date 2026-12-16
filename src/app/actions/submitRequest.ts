@@ -1,6 +1,7 @@
 "use server";
 import { requestSchema } from "@/lib/booking/schema";
-import { fixedEstimate, helperEstimate, hourlyEstimate } from "@/lib/pricing";
+import { fixedEstimate, helperEstimate, hourlyEstimate, longDistance } from "@/lib/pricing";
+import { tripType } from "@/lib/tripDistance";
 import { catalog, customM3, totalVolume } from "@/lib/inventory";
 import { stopFlags } from "@/lib/booking/stops";
 import { getPricing } from "@/lib/getPricing";
@@ -31,6 +32,9 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
   const isTest = !LIVE_BOOKINGS;
   const sameDay = w.mode === "specific" && w.date === todayNZ();
   const dateReasons = [...(sameDay ? ["Same-day request"] : []), ...(w.mode === "asap" ? ["ASAP: customer wants the first available day"] : [])];
+  const trip = tripType(r.service === "helpers" ? [] : r.stops.map((s) => s.address));
+  const tripReasons = trip.far ? [trip.interIsland ? "Inter-island move: work out the price" : "Long-distance move: work out the price"]
+    : trip.unknown ? ["Check the distance: an address has no town we recognise"] : [];
   let payload: Record<string, unknown>;
 
   if (r.service === "helpers") {
@@ -43,7 +47,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
       reviewReasons: dateReasons,
     };
   } else if (r.service === "hourly") {
-    const est = hourlyEstimate(r, pc);
+    const est = trip.far ? longDistance(hourlyEstimate(r, pc)) : hourlyEstimate(r, pc);
     payload = {
       refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay || w.mode === "asap" ? "needs_review" : "request",
       details: { tier: r.tier, movers: r.movers, bedrooms: r.bedrooms, hours: r.hours, packing: r.packing, packers: r.packers, packingHours: r.packingHours, supplies: r.supplies },
@@ -53,7 +57,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
         kind: est.needsQuote ? "quote_needed" : "hourly_estimate", lines: est.lines, totalCents: est.totalCents,
         depositCents: est.depositCents, accepted: true, termsVersion: TERMS_VERSION, validDays: 14,
       },
-      reviewReasons: [...(est.needsQuote ? ["Unpriced options selected"] : []), ...dateReasons, ...(r.highValue ? ["High-value items"] : [])],
+      reviewReasons: [...tripReasons, ...(est.needsQuote && !trip.far ? ["Unpriced options selected"] : []), ...dateReasons, ...(r.highValue ? ["High-value items"] : [])],
     };
   } else {
     const volume = totalVolume(r.qty, r.custom);
@@ -62,20 +66,22 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
     const customUnknown = r.custom.some((c) => customM3(c) == null);
     const itemCount = Object.values(r.qty).reduce((a, b) => a + b, 0) + r.custom.length;
     if (itemCount === 0) return { ok: false, error: "Please add at least one item." };
-    const est = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown }, pc);
+    const local = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown }, pc);
+    const est = trip.far ? longDistance(local) : local;
     payload = {
       refPrefix: "Q", service: "fixed", status: "needs_review", volumeM3: volume,
-      details: { hoursEstimate: est.hours, breakdown: est.breakdown },
+      details: trip.far ? {} : { hoursEstimate: est.hours, breakdown: est.breakdown },
       stops: r.stops.map((s) => ({ ...s, flags: stopFlags(s) })),
       items: [
         ...catalog.filter((c) => (r.qty[c.id] ?? 0) > 0).map((c) => ({ catalogId: c.id, name: c.name, quantity: r.qty[c.id], m3Each: c.m3 })),
         ...r.custom.map((c) => ({ name: c.name || "Custom item", quantity: c.qty, m3Each: customM3(c) ?? "", dimensions: [c.lengthCm, c.widthCm, c.heightCm].join("×") })),
       ],
       quote: {
-        kind: "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
+        kind: trip.far ? "quote_needed" : "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
         accepted: true, termsVersion: TERMS_VERSION, validDays: pc.fixed.quoteValidDays,
       },
       reviewReasons: [
+        ...tripReasons,
         "Fixed price needs office approval",
         ...(customUnknown ? ["Custom items missing measurements"] : []),
         ...(heavyItems ? ["Heavy or special items"] : []),

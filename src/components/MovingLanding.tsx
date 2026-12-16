@@ -28,7 +28,7 @@ return [
     inclusions: [
       "Great for single items and smaller moves",
       "Truck and movers included",
-      "Price checked by our team before you pay a deposit",
+      "Price checked by our team before you pay anything",
     ],
     href: "/quote",
     cta: "Get my fixed price",
@@ -75,7 +75,7 @@ export async function MovingLanding() {
   const steps = [
     { title: "Tell us about the move", body: "Add your two addresses, a date that suits and what's coming with you." },
     { title: "See your estimate", body: "Your price updates on screen as you add items, with the truck and movers included." },
-    { title: "We confirm it with you", body: `Our team checks the details and confirms your price and date. Only then do you pay a ${pricing.depositPercent}% deposit.` },
+    { title: "We confirm it with you", body: `Our team checks the details and confirms your price and date. We may ask for a deposit to hold your date, but never before then.` },
   ];
   return (
     <>

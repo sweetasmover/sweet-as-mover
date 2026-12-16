@@ -97,6 +97,11 @@ export function fixedEstimate(i: FixedInput, pc: PricingConfig = DEFAULT_PRICING
   return { ...finishLines(lines, pc.depositPercent), hours, breakdown };
 }
 
+/** Online rates only cover greater Christchurch, so a long trip gets no price until the office has worked it out. */
+export function longDistance<T extends Estimate>(est: T): T {
+  return { ...est, lines: [{ label: "Long-distance move", cents: null }], totalCents: null, depositCents: null, balanceCents: null, needsQuote: true };
+}
+
 function finishLines(lines: Line[], depositPercent: number): Estimate {
   const totalCents = lines.reduce((s, l) => s + (l.cents ?? 0), 0);
   const depositCents = depositFor(totalCents, depositPercent);
