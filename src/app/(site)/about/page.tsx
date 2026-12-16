@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, HeartHandshake, Target } from "lucide-react";
 import { getSite } from "@/lib/getSite";
-import { phoneHref } from "@/lib/siteConfig";
+import { aboutPoints, phoneHref } from "@/lib/siteConfig";
 
 export const metadata: Metadata = {
   title: "About us",
@@ -11,16 +11,11 @@ export const metadata: Metadata = {
 };
 
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
-/** "Title – detail" -> { title, detail } */
-const splitPoint = (p: string) => {
-  const m = p.match(/^(.{2,60}?)\s+[–—-]\s+(.+)$/);
-  return m ? { title: m[1], detail: m[2] } : { title: "", detail: p };
-};
 
 export default async function AboutPage() {
   const site = await getSite();
   const story = site.aboutStory.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  const points = lines(site.aboutPoints).map(splitPoint);
+  const points = aboutPoints(site);
   const services = lines(site.aboutServices);
   return (
     <>

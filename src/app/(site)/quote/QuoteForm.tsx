@@ -6,6 +6,7 @@ import { usePricing } from "@/components/PricingProvider";
 import { todayNZ } from "@/lib/dates";
 import { catalog, customM3, itemCount, rooms, searchCatalog, totalVolume, type CustomItem } from "@/lib/inventory";
 import { usePersistentState } from "@/lib/usePersistentState";
+import { QUOTE_DRAFT_KEY } from "@/lib/quoteDraft";
 import { Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
 import { WhenFields, describeWhen, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
@@ -34,7 +35,7 @@ const STEPS = ["Route and date", "Items and access", "Your details", "Review"];
 const REVIEW_MSG = "We'll check the best way to move your items and confirm the price with you.";
 
 export function QuoteForm() {
-  const [s, setS] = usePersistentState<State>("sam-quote-v1", initial);
+  const [s, setS] = usePersistentState<State>(QUOTE_DRAFT_KEY, initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
   const [done, setDone] = useState<string | null>(null);

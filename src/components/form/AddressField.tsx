@@ -8,8 +8,9 @@ const newSession = () => crypto.randomUUID();
  * Address box with NZ suggestions as you type (see /api/address). Customers can always type an address
  * by hand; when suggestions are switched off it behaves like a normal text box.
  */
-export function AddressField({ label, value, onChange, error, hint = "Start typing and pick your address from the list." }: {
+export function AddressField({ label, value, onChange, error, hint = "Start typing and pick your address from the list.", compact }: {
   label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string;
+  compact?: boolean; // optional field with no visible hint (home page)
 }) {
   const id = useId();
   const [items, setItems] = useState<string[]>([]);
@@ -51,12 +52,12 @@ export function AddressField({ label, value, onChange, error, hint = "Start typi
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="font-semibold">{label} <span className="text-red-700" aria-hidden>*</span></label>
-      <p id={`${id}-hint`} className="text-sm text-neutral-600">{off ? "Type the full address, including suburb." : hint}</p>
+      <label htmlFor={id} className="font-semibold">{label}{!compact && <> <span className="text-red-700" aria-hidden>*</span></>}</label>
+      <p id={`${id}-hint`} className={compact ? "sr-only" : "text-sm text-neutral-600"}>{off ? "Type the full address, including suburb." : hint}</p>
       <div className="relative mt-1">
         <MapPin aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-blue" />
-        <input id={id} type="text" value={value} required autoComplete="off" spellCheck={false}
-          placeholder="e.g. 12 Riccarton Road, Riccarton, Christchurch"
+        <input id={id} type="text" value={value} required={!compact} autoComplete="off" spellCheck={false}
+          placeholder={compact ? "Street address and suburb" : "e.g. 12 Riccarton Road, Riccarton, Christchurch"}
           role="combobox" aria-autocomplete="list" aria-expanded={showList} aria-controls={listId}
           aria-activedescendant={showList && active >= 0 ? `${id}-opt-${active}` : undefined}
           aria-invalid={!!error} aria-describedby={error ? `${id}-err` : `${id}-hint`}

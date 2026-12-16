@@ -28,7 +28,7 @@ export const DEFAULT_SITE: SiteConfig = {
   hours: "",
   heroHeading: "Moving day,",
   heroHighlight: "sweet as.",
-  heroIntro: "Christchurch movers you can book in minutes. Pick how you'd like to book below.",
+  heroIntro: "Christchurch movers, truck and crew included. Tell us where you're going and see your estimated price online.",
   footerTagline: "Friendly Christchurch movers. Truck and movers included.",
   contactIntro: "Questions about a move? Give us a call or flick us an email.",
   announcement: "",
@@ -87,3 +87,11 @@ export function phoneHref(phone: string): string {
 
 export const isValidEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 export const isValidPhone = (s: string) => /^\+?[\d\s()-]{6,20}$/.test(s);
+
+/** "Why move with us" points: one per line, "Title – detail" -> { title, detail }. */
+export function aboutPoints(site: Pick<SiteConfig, "aboutPoints">): { title: string; detail: string }[] {
+  return site.aboutPoints.split("\n").map((l) => l.trim()).filter(Boolean).map((p) => {
+    const m = p.match(/^(.{2,60}?)\s+[–—-]\s+(.+)$/);
+    return m ? { title: m[1], detail: m[2] } : { title: "", detail: p };
+  });
+}
