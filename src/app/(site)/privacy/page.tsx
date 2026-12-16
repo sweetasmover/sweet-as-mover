@@ -34,7 +34,7 @@ export default async function PrivacyPage() {
       <ul className={ul}>
         <li>Our office and the crew doing your job.</li>
         <li>A Moving Partner, if one carries out your move for us. They get what they need to do the job.</li>
-        <li>The companies that run our systems: Supabase (database), Vercel (website hosting) and Google (email, calendar and address suggestions). They may store or handle information outside New Zealand, including in Australia and the United States.</li>
+        <li>The companies that run our systems: Supabase (database), Vercel (website hosting), Google (email, calendar and address suggestions) and Xero (invoices). They may store or handle information outside New Zealand, including in Australia and the United States.</li>
         <li>Anyone the law requires us to give it to.</li>
       </ul>
 
