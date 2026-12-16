@@ -4,8 +4,11 @@ import "server-only";
  * Email goes out only when switched on in Vercel: EMAIL_SENDING=on, plus RESEND_API_KEY and EMAIL_FROM
  * (e.g. "Sweet as Mover <info@sweetasmover.co.nz>", on a domain verified in Resend). Until then nothing is sent.
  */
+// Tolerates stray spaces or quotes from pasting the key into Vercel.
+const API_KEY = (process.env.RESEND_API_KEY ?? "").trim().replace(/^["']|["']$/g, "");
+
 export function emailReady(): boolean {
-  return process.env.EMAIL_SENDING === "on" && !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
+  return process.env.EMAIL_SENDING === "on" && !!API_KEY && !!process.env.EMAIL_FROM;
 }
 
 /** Where new bookings and enquiries are announced. */
@@ -17,11 +20,11 @@ export async function sendEmail(m: { to: string; subject: string; text: string; 
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [m.to], subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) console.error("Email not sent: Resend answered", res.status, ((await res.json().catch(() => null)) as { name?: string } | null)?.name ?? "");
+    if (!res.ok) console.error("Email not sent: Resend answered", res.status, ((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "");
     return res.ok;
   } catch (e) {
     console.error("Email not sent:", (e as Error).name);
