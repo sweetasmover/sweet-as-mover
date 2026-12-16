@@ -24,7 +24,7 @@ function layout(o: { heading: string; intro: string; rows: Row[]; checks?: strin
     ...(o.checks?.length ? ["", "Check before confirming:", ...o.checks.map((c) => `- ${c}`)] : []),
     "", `${o.button}: ${o.url}`, "", o.footer,
   ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#111">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#111">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
 <div style="background:#fff;border-radius:12px;padding:24px">
 <h1 style="margin:0;font-size:22px;line-height:1.3">${esc(o.heading)}</h1>
