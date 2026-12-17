@@ -3,9 +3,10 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
+import { REVIEW_SOURCES } from "@/lib/reviewSources";
 
 export type ReviewState = { ok?: string; error?: string };
-const SOURCES = ["Google", "Facebook", "Email", "In person", "Other"] as const;
+const SOURCES = REVIEW_SOURCES;
 
 export async function addReview(_: ReviewState, f: FormData): Promise<ReviewState> {
   const me = await requireOffice();

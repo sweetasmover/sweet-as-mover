@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { Plus } from "lucide-react";
 import { btn, field } from "@/components/admin/ui";
 import { addReview, type ReviewState } from "./actions";
+import { REVIEW_SOURCES } from "@/lib/reviewSources";
 
 function L({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block text-sm"><span className="font-medium text-slate-800">{label}</span><span className="mt-1 block">{children}</span></label>;
@@ -16,7 +17,7 @@ export function AddReviewForm() {
         <L label="Customer name (as they'd like it shown)"><input name="author_name" required maxLength={80} placeholder="Sarah M." className={field} /></L>
         <L label="Suburb (optional)"><input name="suburb" maxLength={80} placeholder="Halswell" className={field} /></L>
         <L label="Stars"><select name="rating" defaultValue="5" className={field}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)} ({n})</option>)}</select></L>
-        <L label="Where it came from"><select name="source" defaultValue="Google" className={field}>{["Google", "Facebook", "Email", "In person", "Other"].map((s) => <option key={s}>{s}</option>)}</select></L>
+        <L label="Where it came from"><select name="source" defaultValue="Google" className={field}>{REVIEW_SOURCES.map((s) => <option key={s}>{s}</option>)}</select></L>
         <L label="Date of review (optional)"><input type="date" name="review_date" className={field} /></L>
       </div>
       <L label="Review text (their words)"><textarea name="body" required rows={4} maxLength={2000} className={field} /></L>
