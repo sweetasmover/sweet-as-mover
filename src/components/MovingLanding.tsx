@@ -94,15 +94,15 @@ export async function MovingLanding() {
           </div>
           <HeroQuoteStart />
         </div>
-        {/* Cropped to the trucks: less road and sky, so the name on the side reads at any size. */}
+        {/* Our crew in front of the trucks. Crop keeps all four movers, head to toe, on phone and desktop. */}
         <Image
-          src="/images/trucks.jpg"
-          alt="Two Sweet as Mover trucks parked on a Christchurch street"
-          width={1600}
-          height={1097}
+          src="/images/team.jpg"
+          alt="Four Sweet as Mover movers in blue team shirts carrying a box and a blanket-wrapped item beside the company trucks"
+          width={900}
+          height={465}
           preload
           sizes="100vw"
-          className="aspect-[16/10] w-full object-cover object-[50%_60%] md:aspect-[5/2] md:object-[50%_58%]"
+          className="aspect-[16/10] w-full object-cover object-[50%_50%] md:aspect-[5/2] md:object-bottom"
         />
       </section>
 
