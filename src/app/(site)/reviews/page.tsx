@@ -4,6 +4,7 @@ import { MessageSquareHeart, Star } from "lucide-react";
 import { getSite } from "@/lib/getSite";
 import { averageRating, getReviews } from "@/lib/getReviews";
 import { formatNZDate } from "@/lib/dates";
+import { REVIEW_SOURCE_LINKS } from "@/lib/reviewSources";
 
 export const metadata: Metadata = { title: "Customer reviews", description: "What customers say about moving with Sweet as Mover in Christchurch." };
 
@@ -34,6 +35,12 @@ export default async function ReviewsPage() {
               <span className="text-blue-50">from {reviews.length} review{reviews.length === 1 ? "" : "s"}</span>
             </p>
           )}
+          {reviews.some((r) => r.source === "Wise Move") && (
+            <p className="mt-4 text-sm text-blue-50">
+              Reviews marked &ldquo;via Wise Move&rdquo; are copied word for word from{" "}
+              <a href={REVIEW_SOURCE_LINKS["Wise Move"]} target="_blank" rel="noreferrer" className="font-bold underline">our Wise Move profile</a>, where you can read them all.
+            </p>
+          )}
         </div>
       </section>
       <div className="mx-auto max-w-6xl px-4 py-10">
@@ -44,7 +51,12 @@ export default async function ReviewsPage() {
                 <Stars n={r.rating} />
                 <p className="mt-3 whitespace-pre-line text-neutral-800">&ldquo;{r.body}&rdquo;</p>
                 <p className="mt-4 font-bold">{r.author_name}{r.suburb && <span className="font-normal text-neutral-500">, {r.suburb}</span>}</p>
-                <p className="text-sm text-neutral-500">{[r.review_date && formatNZDate(r.review_date), `via ${r.source}`].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-neutral-500">
+                  {r.review_date && <>{formatNZDate(r.review_date)} · </>}
+                  {REVIEW_SOURCE_LINKS[r.source]
+                    ? <a href={REVIEW_SOURCE_LINKS[r.source]} target="_blank" rel="noreferrer" className="underline">via {r.source}</a>
+                    : <>via {r.source}</>}
+                </p>
               </li>
             ))}
           </ul>
