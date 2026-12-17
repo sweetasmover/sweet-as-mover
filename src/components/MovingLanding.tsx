@@ -3,6 +3,7 @@ import Link from "next/link";
 import { formatNZD } from "@/lib/settings";
 import { getPricing } from "@/lib/getPricing";
 import { getReviews } from "@/lib/getReviews";
+import { ReviewCard, hasComment } from "@/components/ReviewCard";
 import { getSite } from "@/lib/getSite";
 import { aboutPoints, phoneHref } from "@/lib/siteConfig";
 import { HeroQuoteStart } from "./HeroQuoteStart";
@@ -177,12 +178,8 @@ export async function MovingLanding() {
         <section aria-labelledby="reviews-heading" className="mx-auto max-w-6xl px-4 pt-14">
           <h2 id="reviews-heading" className="text-3xl font-black tracking-tight">What our customers say</h2>
           <ul className="mt-6 grid gap-6 md:grid-cols-3">
-            {reviews.slice(0, 3).map((r) => (
-              <li key={r.id} className="rounded-2xl border-2 border-neutral-200 p-5">
-                <p role="img" aria-label={`${r.rating} out of 5 stars`} className="text-xl text-brand-orange">{"★".repeat(r.rating)}</p>
-                <p className="mt-2 line-clamp-6 text-neutral-800">&ldquo;{r.body}&rdquo;</p>
-                <p className="mt-3 font-bold">{r.author_name}{r.suburb && <span className="font-normal text-neutral-600">, {r.suburb}</span>}</p>
-              </li>
+            {reviews.filter(hasComment).slice(0, 3).map((r) => (
+              <li key={r.id} className="rounded-2xl border-2 border-neutral-200 p-5"><ReviewCard r={r} clamp /></li>
             ))}
           </ul>
           <Link href="/reviews" className="mt-5 inline-block font-bold text-brand-blue underline underline-offset-4">Read all reviews</Link>
