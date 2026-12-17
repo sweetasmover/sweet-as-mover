@@ -316,6 +316,7 @@ export function QuoteForm() {
             </div>
             <Toggle label="I understand this price is provisional until Sweet as Mover confirms it" checked={s.termsAccepted} onChange={set("termsAccepted")} />
             {errors.terms && <p data-error tabIndex={-1} className="text-sm font-semibold text-red-700">{errors.terms}</p>}
+            <p className="text-sm text-neutral-600">Bookings are made under our <a href="/terms" target="_blank" className="font-semibold text-brand-blue underline">terms and conditions</a>.</p>
           </Section>
         )}
 

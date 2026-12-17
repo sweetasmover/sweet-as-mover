@@ -138,6 +138,7 @@ export function HourlyForm() {
           </ul>
           <Toggle label="I understand how hourly pricing works" checked={s.termsAccepted} onChange={set("termsAccepted")} />
           {errors.terms && <p className="text-sm font-semibold text-red-700">{errors.terms}</p>}
+          <p className="text-sm text-neutral-600">Bookings are made under our <a href="/terms" target="_blank" className="font-semibold text-brand-blue underline">terms and conditions</a>.</p>
         </Section>
 
         <Section title="Addresses" step={4}>
