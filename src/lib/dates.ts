@@ -14,4 +14,4 @@ export function formatNZDate(iso: string): string {
     .replace(",", "");
 }
 
-export const START_TIMES = ["7:30 am", "8:00 am", "8:30 am", "9:00 am", "10:00 am", "11:00 am", "12:00 pm", "1:00 pm", "2:00 pm", "3:00 pm"];
+export const START_TIMES = ["8:30 am", "9:00 am", "10:00 am", "11:00 am", "12:00 pm", "1:00 pm", "2:00 pm", "3:00 pm"];

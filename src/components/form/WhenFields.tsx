@@ -6,7 +6,7 @@ import { Select, TextField } from "./Fields";
 export type DateMode = "flexible" | "asap" | "specific" | "between";
 /** date: the day (specific), roughly-when day (flexible) or first day (between); empty for ASAP. dateTo: last day (between). */
 export type When = { mode: DateMode; date: string; dateTo: string; time: string; flexible: boolean };
-export const emptyWhen: When = { mode: "specific", date: "", dateTo: "", time: START_TIMES[1], flexible: false };
+export const emptyWhen: When = { mode: "specific", date: "", dateTo: "", time: START_TIMES[0], flexible: false };
 
 const MODES: { value: DateMode; label: string; hint: string }[] = [
   { value: "flexible", label: "Flexible", hint: "Pick roughly when. We'll suggest the best day near it." },

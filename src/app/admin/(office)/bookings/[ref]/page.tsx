@@ -253,7 +253,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
               <input type="hidden" name="id" value={b.id} />
               <label className="block text-sm font-medium text-slate-700">Date<input name="date" type="date" required defaultValue={b.move_date ?? ""} className={`${field} mt-1`} /></label>
               <label className="block text-sm font-medium text-slate-700">Start time
-                <select name="time" defaultValue={b.start_time && START_TIMES.includes(b.start_time) ? b.start_time : "8:00 am"} className={`${field} mt-1`}>
+                <select name="time" defaultValue={b.start_time && START_TIMES.includes(b.start_time) ? b.start_time : START_TIMES[0]} className={`${field} mt-1`}>
                   {START_TIMES.map((t) => <option key={t}>{t}</option>)}
                 </select></label>
               <button className={`${btn.secondary} w-full`}>Save date</button>
