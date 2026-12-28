@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use } from "react";
-import { BellRing, CalendarDays, ClipboardList, DollarSign, Globe, Handshake, Inbox, LayoutDashboard, Menu, Star, Truck, Users } from "lucide-react";
+import { BellRing, CalendarDays, ClipboardList, DollarSign, FileText, Globe, Handshake, Inbox, LayoutDashboard, Menu, SlidersHorizontal, Star, Truck, Users } from "lucide-react";
 
 export const navItems = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -14,6 +14,8 @@ export const navItems = [
   { href: "/admin/reminders", label: "Payment reminders", short: "Reminders", icon: BellRing },
   { href: "/admin/team", label: "Team & trucks", short: "Team", icon: Users },
   { href: "/admin/pricing", label: "Pricing", icon: DollarSign },
+  { href: "/admin/settings/quote-templates", label: "Quotation Templates", icon: FileText },
+  { href: "/admin/settings/quotations", label: "Quotation Settings", icon: SlidersHorizontal },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/website", label: "Website", icon: Globe },
 ];
@@ -48,7 +50,7 @@ export function BottomNav({ badges: p }: { badges?: Promise<Record<string, numbe
   const active = useActive();
   const tabs = [...navItems.filter((n) => ["/admin", "/admin/bookings", "/admin/calendar", "/admin/dispatch"].includes(n.href)), { href: "/admin/more", label: "More", short: "More", icon: Menu }];
   const moreBadge = (badges["/admin/partners"] ?? 0) + (badges["/admin/messages"] ?? 0) + (badges["/admin/reminders"] ?? 0);
-  const moreActive = ["/admin/reminders", "/admin/reviews", "/admin/messages", "/admin/partners", "/admin/team", "/admin/pricing", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
+  const moreActive = ["/admin/reminders", "/admin/reviews", "/admin/messages", "/admin/partners", "/admin/team", "/admin/pricing", "/admin/settings", "/admin/website", "/admin/more", "/admin/set-password"].some((h) => active(h));
   return (
     <nav aria-label="Dashboard" className="grid grid-cols-5">
       {tabs.map(({ href, label, short, icon: Icon }) => {

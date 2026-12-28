@@ -20,7 +20,7 @@ export function InvoiceForm(p: Props) {
   const start = p.connected && usable.some((t) => t.id === p.suggestedId) ? p.suggestedId : confirm ? "" : usable[0]?.id ?? "";
   const defaults = (tid: string) => {
     const t = p.templates.find((x) => x.id === tid);
-    const cents = t ? amountFor(t, p.facts.totalCents, p.facts.invoicedCents) : null;
+    const cents = t ? amountFor(t, p.facts.totalCents, p.facts.invoicedCents, p.facts.agreed?.depositCents) : null;
     return { tid, amount: cents != null ? (cents / 100).toFixed(2) : "", due: t ? dueDate(t, p.today, p.facts.moveDate) : p.today, note: t?.email_note ?? "" };
   };
   const [s, setS] = useState(() => defaults(start));
@@ -46,7 +46,7 @@ export function InvoiceForm(p: Props) {
         <legend className="mb-2 text-sm font-medium text-slate-700">{confirm ? "Payment before the move" : "Invoice"}</legend>
         {confirm && radio("", "No deposit", "Confirm the booking now")}
         {usable.map((x) => {
-          const c = amountFor(x, p.facts.totalCents, p.facts.invoicedCents);
+          const c = amountFor(x, p.facts.totalCents, p.facts.invoicedCents, p.facts.agreed?.depositCents);
           return radio(x.id, x.name, c != null ? `$${(c / 100).toFixed(2)} including GST` : "Enter the amount below", !p.connected);
         })}
       </fieldset>
@@ -65,7 +65,7 @@ export function InvoiceForm(p: Props) {
       {preview && (
         <div className="space-y-3 rounded-lg border border-slate-200 p-3 text-sm">
           {sendEmail ? <><p><span className="font-semibold">Email subject:</span> {mail.subject}</p><iframe title="Email preview" sandbox="" srcDoc={mail.html} className="h-[560px] w-full rounded border border-slate-200" /></> : <p>No email will be sent.</p>}
-          {t && <div><p className="font-semibold">On the Xero invoice</p><p className="mt-1 whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{describe(t, p.facts)}</p></div>}
+          {t && <div><p className="font-semibold">On the Xero invoice</p><p className="mt-1 whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{describe(t, p.facts, amountCents)}</p></div>}
         </div>
       )}
       {p.isTest && t && <p className="rounded-lg bg-yellow-50 p-2 text-xs text-yellow-900">Test booking: Xero gets a draft only, with no invoice link.</p>}

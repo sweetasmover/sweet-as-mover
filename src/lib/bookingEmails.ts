@@ -11,13 +11,13 @@ const jobRows = (f: InvoiceFacts): Row[] => [
   ["Reference", f.reference],
   ["Date", f.moveDate ? `${formatNZDate(f.moveDate)}${f.startTime ? `, ${f.startTime}` : ""}` : "To be confirmed"],
   ...f.stops.map((s): Row => [STOP[s.kind] ?? "Address", oneLine(s.address)]),
-  ["Job", includesText(f.service, f.details)],
+  ["Job", f.agreed ? oneLine(f.agreed.includes.replace(/\n+/g, ", ")) : includesText(f.service, f.details)],
 ];
 const foot = (o: Office) => `Questions or changes? Reply to this email or call ${o.phone}. Sweet as Mover, Christchurch.`;
 
 export function bookingConfirmed(name: string, f: InvoiceFacts, paidCents: number, o: Office): BuiltEmail {
   const left = f.totalCents == null ? null : Math.max(f.totalCents - paidCents, 0);
-  const hourly = f.service !== "fixed";
+  const hourly = f.agreed ? f.agreed.hourly : f.service !== "fixed";
   return {
     subject: `Your booking is confirmed (${f.reference})`,
     ...layout({

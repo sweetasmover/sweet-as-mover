@@ -4,7 +4,8 @@ import { requireOffice } from "@/lib/admin/auth";
 import { userClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/admin/ui";
 import { AddStaffForm } from "./AddStaffForm";
-import { addBlock, addVehicle, approveStaff, declineStaff, toggleStaff } from "./actions";
+import { TruckForm } from "./TruckForm";
+import { addBlock, approveStaff, declineStaff, toggleStaff } from "./actions";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm";
 
@@ -74,25 +75,19 @@ async function Team() {
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-slate-900">Trucks</h2>
-        <p className="text-sm text-slate-600">Capacity and payload are private: they are only used for staff fit checks and are never shown to customers.</p>
-        <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
-          <thead className="bg-neutral-100"><tr><th className="p-2">Name</th><th className="p-2">Registration</th><th className="p-2">Capacity <span className="hidden sm:inline">(private)</span></th><th className="p-2">Payload <span className="hidden sm:inline">(private)</span></th></tr></thead>
-          <tbody>
-            {vehicles?.map((v) => (
-              <tr key={v.id} className="border-t"><td className="p-2">{v.name}</td><td className="p-2">{v.registration}</td><td className="p-2">{v.capacity_m3 ?? "not set"}{v.capacity_m3 != null ? " m³" : ""}</td><td className="p-2">{v.payload_kg ?? "not set"}{v.payload_kg != null ? " kg" : ""}</td></tr>
-            ))}
-            {!vehicles?.length && <tr><td colSpan={4} className="p-3 text-slate-600">No trucks added yet. Until fleet settings are added, every truck booking needs staff review.</td></tr>}
-          </tbody>
-        </table></div>
-        {canEdit && (
-          <form action={addVehicle} className="mt-3 flex flex-wrap items-end gap-2">
-            <input name="name" required placeholder="Name, e.g. Big truck" aria-label="Truck name" className={input} />
-            <input name="registration" placeholder="Registration" aria-label="Registration" className={input} />
-            <input name="capacity_m3" type="number" step="0.1" placeholder="Capacity m³" aria-label="Capacity in cubic metres" className={input} />
-            <input name="payload_kg" type="number" placeholder="Payload kg" aria-label="Payload in kilograms" className={input} />
-            <button className="rounded-lg bg-brand-blue px-4 py-1.5 font-bold text-white">Add truck</button>
-          </form>
-        )}
+        <p className="text-sm text-slate-600">These details fill in new quotations. The type, capacity and tail lift are shown to customers only in a quotation you send. Names, registrations and payloads stay private.</p>
+        <ul className="mt-3 space-y-3">
+          {vehicles?.map((v) => (
+            <li key={v.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <p className="font-semibold text-slate-900">{v.name}{v.registration ? <span className="font-normal text-slate-500"> · {v.registration}</span> : null}{!v.active && <span className="font-normal text-slate-500"> · not in use</span>}</p>
+              <p className="text-slate-700">{[v.vehicle_type, v.capacity_m3 != null ? `${Number(v.capacity_m3)} m³` : "capacity not set", v.tail_lift ? "tail lift" : "no tail lift", v.payload_kg != null ? `${v.payload_kg} kg payload` : ""].filter(Boolean).join(" · ")}</p>
+              {v.equipment && <p className="text-slate-600">{v.equipment}</p>}
+              {canEdit && <details className="mt-2"><summary className="cursor-pointer font-semibold text-brand-blue">Edit</summary><TruckForm key={JSON.stringify(v)} truck={v} /></details>}
+            </li>
+          ))}
+          {!vehicles?.length && <li className="text-sm text-slate-600">No trucks added yet. Until fleet settings are added, every truck booking needs staff review.</li>}
+        </ul>
+        {canEdit && <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold text-brand-blue">Add a truck</summary><TruckForm key={vehicles?.length} /></details>}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

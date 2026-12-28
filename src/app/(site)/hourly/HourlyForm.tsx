@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { hourlyEstimate, longDistance, type HourlyInput } from "@/lib/pricing";
-import { tripType } from "@/lib/tripDistance";
+import { useCoverage } from "@/lib/useCoverage";
+import { todayNZ } from "@/lib/dates";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { DEFAULT_PRICING } from "@/lib/pricingConfig";
@@ -9,7 +10,7 @@ import { usePersistentState } from "@/lib/usePersistentState";
 import { Choice, Counter, HoursPicker, Section, TextField, Toggle } from "@/components/form/Fields";
 import { ContactFields, emptyContact, validateContact, type Contact } from "@/components/form/ContactFields";
 import { WhenFields, describeWhen, emptyWhen, validateWhen, type When } from "@/components/form/WhenFields";
-import { StopsEditor, newStop, type Stop } from "@/components/form/StopsEditor";
+import { StopsEditor, newStop, stopFlags, type Stop } from "@/components/form/StopsEditor";
 import { MobilePriceBar, PriceSummary } from "@/components/form/PriceSummary";
 import { Submitted } from "@/components/form/Submitted";
 import { submitRequest } from "@/app/actions/submitRequest";
@@ -36,7 +37,8 @@ const bedroomOptions = [
   { value: 3, label: "3 bedrooms" }, { value: 4, label: "4 bedrooms" }, { value: 5, label: "5+ bedrooms" },
 ];
 
-export function HourlyForm() {
+export function HourlyForm({ startsInstant }: { startsInstant: boolean }) {
+  const [priced, setPriced] = useState(true);
   const [s, setS] = usePersistentState<State>("sam-hourly-v1", initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
@@ -52,7 +54,7 @@ export function HourlyForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "hourly", tier: s.tier, movers: s.movers, bedrooms: s.bedrooms, hours: s.hours, packing: s.packing, packers: s.packers, packingHours: s.packingHours, supplies: s.supplies, stops: s.stops, when: s.when, contact: s.contact, highValue: s.highValue, termsAccepted: s.termsAccepted });
-      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setPriced(res.priced); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -62,8 +64,12 @@ export function HourlyForm() {
   }
   const pc = usePricing();
   const cfg = pc.hourly;
-  const { far } = tripType(s.stops.map((x) => x.address));
-  const est = far ? longDistance(hourlyEstimate(s, pc)) : hourlyEstimate(s, pc);
+  const cover = useCoverage("hourly", startsInstant, s.stops.map((x) => x.address), {
+    sameDay: s.when.mode === "asap" || ((s.when.mode ?? "specific") === "specific" && s.when.date !== "" && s.when.date === todayNZ()), access: s.stops.some((x) => stopFlags(x).length > 0), highValue: !!s.highValue.trim(),
+  });
+  const manual = cover.status === "manual";
+  const manualNote = cover.far ? "This is a long-distance move, so we'll work out the price and contact you." : "We price moves like this one by hand, so we'll work it out and contact you.";
+  const est = manual ? longDistance(hourlyEstimate(s, pc), cover.far ? undefined : "Price to be confirmed") : hourlyEstimate(s, pc);
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
   const rateFor = (tier: State["tier"]) => cfg.rates[tier]?.[String(s.movers)] ?? null;
 
@@ -86,12 +92,12 @@ export function HourlyForm() {
 
   if (done)
     return (
-      <Submitted saved={saved} isTest={isTest} emailedTo={emailed ? s.contact.email : undefined} reference={done} heading={est.needsQuote ? "Quote request received" : "Booking request received"}
+      <Submitted saved={saved} isTest={isTest} emailedTo={emailed ? s.contact.email : undefined} reference={done} heading={est.needsQuote || !priced ? "Quote request received" : "Booking request received"}
         onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.tier === "premium" ? "Premium" : "Standard"}: truck and {s.movers} movers, about {s.hours} hours.</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
-        <p className="text-xl font-black">{est.needsQuote ? "We'll confirm your price" : `Estimated total ${formatNZD(est.totalCents)}`}</p>
+        <p className="text-xl font-black">{est.needsQuote || !priced ? "We'll confirm your price" : `Estimated total ${formatNZD(est.totalCents)}`}</p>
       </Submitted>
     );
 
@@ -157,7 +163,7 @@ export function HourlyForm() {
 
         <div className="rounded-2xl border-2 border-neutral-200 p-5">
           {est.needsQuote ? (
-            <p className="text-lg">{far ? "This is a long-distance move, so we'll work out the price and contact you." : "Some options you picked don't have a set price yet, so we'll confirm the price with you."}</p>
+            <p className="text-lg">{manual ? manualNote : "Some options you picked don't have a set price yet, so we'll confirm the price with you."}</p>
           ) : (
             <>
               <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
@@ -172,7 +178,7 @@ export function HourlyForm() {
       </div>
 
       <div id="price" className="lg:sticky lg:top-24 lg:self-start">
-        <PriceSummary title="Hourly estimate" estimate={est} ready quoteNote={far ? "This is a long-distance move, so we'll work out the price and contact you." : undefined}
+        <PriceSummary title="Hourly estimate" estimate={est} ready quoteNote={manual ? manualNote : undefined}
           inclusions={["Truck and movers included", "Loading, transport and unloading", "Charged on actual time taken"]} />
       </div>
       <MobilePriceBar estimate={est} ready targetId="price" />

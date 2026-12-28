@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { fixedEstimate, longDistance } from "@/lib/pricing";
-import { tripType } from "@/lib/tripDistance";
+import { useCoverage } from "@/lib/useCoverage";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { todayNZ } from "@/lib/dates";
@@ -35,7 +35,8 @@ const initial: State = {
 const STEPS = ["Route and date", "Items and access", "Your details", "Review"];
 const REVIEW_MSG = "We'll check the best way to move your items and confirm the price with you.";
 
-export function QuoteForm() {
+export function QuoteForm({ startsInstant }: { startsInstant: boolean }) {
+  const [priced, setPriced] = useState(true);
   const [s, setS] = usePersistentState<State>(QUOTE_DRAFT_KEY, initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stopErrors, setStopErrors] = useState<Record<number, string>>({});
@@ -51,7 +52,7 @@ export function QuoteForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "fixed", stops: s.stops, when: s.when, contact: s.contact, qty: s.qty, custom: s.custom, termsAccepted: s.termsAccepted });
-      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setPriced(res.priced); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -72,11 +73,17 @@ export function QuoteForm() {
   const heavyItems = catalog.filter((c) => c.heavy).reduce((n, c) => n + (s.qty[c.id] ?? 0), 0);
   const customUnknown = s.custom.some((c) => customM3(c) == null);
   const pc = usePricing();
-  const { far } = tripType(s.stops.map((x) => x.address));
-  const local = fixedEstimate({ volumeM3: volume, stops: s.stops.length, accessFlags, heavyItems, customUnknown }, pc);
-  const est = far ? longDistance(local) : local;
-  const price = far ? "We'll confirm your price" : formatNZD(est.totalCents);
   const sameDay = (s.when.mode ?? "specific") === "specific" && s.when.date !== "" && s.when.date === todayNZ();
+  // Nothing is looked up until there's a price to show.
+  const cover = useCoverage("fixed", startsInstant, ready ? s.stops.map((x) => x.address) : [], {
+    volumeM3: volume, sameDay: sameDay || s.when.mode === "asap", access: accessFlags > 0, heavy: heavyItems > 0, unknownItems: customUnknown,
+  }, 500);
+  const { far } = cover;
+  const manual = cover.status !== "instant";
+  const local = fixedEstimate({ volumeM3: volume, stops: s.stops.length, accessFlags, heavyItems, customUnknown }, pc);
+  const est = manual ? longDistance(local, far ? undefined : "Price to be confirmed") : local;
+  const price = cover.status === "checking" ? "Checking…" : manual ? "We'll confirm your price" : formatNZD(est.totalCents);
+  const manualNote = cover.status === "checking" ? "Checking the price for your addresses." : far ? "This is a long-distance move, so we'll work out the price and contact you." : "We price moves like this one by hand, so we'll work it out and contact you.";
   const reviewReasons = [
     "Every fixed price is checked by our team before it's confirmed",
     ...(far ? ["Long-distance move: priced on distance, travel time and any ferry"] : []),
@@ -133,7 +140,7 @@ export function QuoteForm() {
         <p>{s.stops.map((x) => x.address).join(" → ")}</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}.</p>
         <p>{count} items, about {volume} m³.</p>
-        <p className="text-xl font-black">{far ? price : `Provisional estimate ${price}`}</p>
+        <p className="text-xl font-black">{priced && !manual ? `Provisional estimate ${price}` : "We'll confirm your price"}</p>
         <p>{REVIEW_MSG}</p>
       </Submitted>
     );
@@ -141,9 +148,9 @@ export function QuoteForm() {
   const summary = (
     <aside aria-label="Your quote" className="rounded-2xl border-2 border-brand-blue bg-white p-5 shadow-sm">
       <p className="text-sm font-semibold uppercase tracking-wide text-brand-blue">Your fixed price</p>
-      <p className={`mt-1 font-black ${ready && far ? "text-2xl" : "text-4xl"}`} aria-live="polite">{ready ? price : "–"}</p>
-      {ready && far ? (
-        <p className="mt-1 text-sm text-neutral-700">This is a long-distance move, so we&apos;ll work out the price and contact you.</p>
+      <p className={`mt-1 font-black ${ready && manual ? "text-2xl" : "text-4xl"}`} aria-live="polite">{ready ? price : "–"}</p>
+      {ready && manual ? (
+        <p className="mt-1 text-sm text-neutral-700">{manualNote}</p>
       ) : ready ? (
         <p className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-bold uppercase text-amber-900">Provisional, to be confirmed</p>
       ) : (
@@ -155,7 +162,7 @@ export function QuoteForm() {
         <div className="flex justify-between"><dt>Estimated volume</dt><dd className="font-semibold">{volume} m³</dd></div>
         {describeWhen(s.when) && <div className="flex justify-between gap-2"><dt>Date</dt><dd className="text-right font-semibold">{describeWhen(s.when)}</dd></div>}
       </dl>
-      {ready && !far && (
+      {ready && !manual && (
         <dl className="mt-3 space-y-1 border-t pt-3 text-sm">
           {est.lines.map((l) => (
             <div key={l.label} className="flex justify-between gap-3"><dt className="text-neutral-700">{l.label}</dt><dd className="font-semibold">{formatNZD(l.cents)}</dd></div>
@@ -309,7 +316,7 @@ export function QuoteForm() {
                 <button type="button" className="text-sm font-semibold text-brand-blue underline" onClick={() => go(3)}>Edit details</button></div>
             </div>
             <div className="rounded-xl bg-amber-50 p-4">
-              <p className="text-lg font-black">{far ? price : `Provisional price: ${price}`}</p>
+              <p className="text-lg font-black">{manual ? price : `Provisional price: ${price}`}</p>
               <p className="mt-1">{REVIEW_MSG}</p>
               <ul className="mt-2 list-disc pl-5 text-sm">{reviewReasons.map((r) => <li key={r}>{r}</li>)}</ul>
               <p className="mt-2 text-sm">You won&apos;t be asked for a deposit until we&apos;ve confirmed the price and the date with you.</p>
@@ -335,8 +342,8 @@ export function QuoteForm() {
       <div id="price" className="lg:sticky lg:top-24 lg:self-start">{summary}</div>
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t-2 border-brand-blue bg-white px-4 py-3 lg:hidden">
         <div>
-          <p className="text-xs font-semibold uppercase text-neutral-600">Fixed price {ready && !far ? "(provisional)" : ""}</p>
-          <p className={`font-black ${ready && far ? "text-base" : "text-2xl"}`} aria-live="polite">{ready ? price : "–"}</p>
+          <p className="text-xs font-semibold uppercase text-neutral-600">Fixed price {ready && !manual ? "(provisional)" : ""}</p>
+          <p className={`font-black ${ready && manual ? "text-base" : "text-2xl"}`} aria-live="polite">{ready ? price : "–"}</p>
         </div>
         <p className="text-right text-sm text-neutral-700">{count} items · {volume} m³</p>
       </div>

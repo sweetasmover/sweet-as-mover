@@ -59,17 +59,27 @@ export async function declineStaff(f: FormData) {
   revalidatePath("/admin/team");
 }
 
-export async function addVehicle(f: FormData) {
+const optional = (n: z.ZodType<number>) => z.preprocess((v) => (v === "" || v == null ? null : Number(v)), n.nullable());
+/** Adds a truck, or saves changes to one. These details fill in new quotations. */
+export async function saveVehicle(_: AddState, f: FormData): Promise<AddState> {
   await ownerOrAdmin();
-  const v = z.object({
+  const p = z.object({
+    id: z.string().uuid().or(z.literal("")),
     name: z.string().trim().min(1).max(80),
     registration: z.string().trim().max(20),
-    capacity_m3: z.coerce.number().min(0).max(200).optional().or(z.literal("").transform(() => undefined)),
-    payload_kg: z.coerce.number().int().min(0).max(50000).optional().or(z.literal("").transform(() => undefined)),
-  }).parse(Object.fromEntries(f));
+    vehicle_type: z.string().trim().min(1).max(60),
+    equipment: z.string().trim().max(300),
+    capacity_m3: optional(z.number().min(0).max(200)),
+    payload_kg: optional(z.number().int().min(0).max(50000)),
+  }).safeParse(Object.fromEntries(f));
+  if (!p.success) return { error: "Please check the name, type, capacity and payload." };
+  const { id, ...v } = p.data;
+  const row = { ...v, registration: v.registration || null, tail_lift: f.get("tail_lift") === "on" };
   const sb = await userClient();
-  await sb.from("vehicles").insert({ name: v.name, registration: v.registration || null, capacity_m3: v.capacity_m3 ?? null, payload_kg: v.payload_kg ?? null });
+  const { data, error } = await (id ? sb.from("vehicles").update(row).eq("id", id) : sb.from("vehicles").insert(row)).select("id");
+  if (error || !data?.length) return { error: "Couldn't save the truck. Please try again." };
   revalidatePath("/admin/team");
+  return { ok: `${v.name} saved.` };
 }
 
 /** Block a truck or staff member (maintenance, leave). Overlaps with existing jobs are rejected by the database. */

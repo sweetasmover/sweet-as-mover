@@ -2,6 +2,7 @@ import "server-only";
 import { userClient } from "@/lib/supabase/server";
 import { nzLocalToIso } from "./nzTime";
 import { addDays, type OvReservation } from "./overview";
+import { bookingQuoteStatus } from "@/lib/quotes/catalogue";
 import type { ListBooking } from "@/components/admin/BookingsView";
 
 export const BOOKING_LIST_COLUMNS =
@@ -12,6 +13,14 @@ export async function loadBookings(limit = 500): Promise<ListBooking[]> {
   const { data, error } = await sb.from("bookings").select(BOOKING_LIST_COLUMNS).order("created_at", { ascending: false }).limit(limit);
   if (error) throw new Error("Couldn't load bookings");
   return (data ?? []) as unknown as ListBooking[];
+}
+
+/** Where each booking's quotation is up to. Loaded on its own, so the bookings still show if quotations can't be read. */
+export async function loadQuoteStatuses(today: string): Promise<Record<string, string>> {
+  const { data } = await (await userClient()).from("quote_offers").select("booking_id, status, valid_until").order("created_at", { ascending: false }).limit(2000);
+  const by: Record<string, { status: string; valid_until: string | null }[]> = {};
+  for (const o of data ?? []) (by[o.booking_id] ??= []).push(o);
+  return Object.fromEntries(Object.entries(by).map(([id, list]) => [id, bookingQuoteStatus(list, today)]).filter(([, s]) => s !== "needed"));
 }
 
 export async function loadJobReservations(fromDate: string, days: number): Promise<OvReservation[]> {
