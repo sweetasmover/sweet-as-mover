@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ChevronRight, FileText, Plus } from "lucide-react";
 import { GeneralForm } from "@/components/admin/quotes/SettingsForms";
 import { Card, PageHeader, PageSkeleton, btn } from "@/components/admin/ui";
@@ -12,6 +13,7 @@ import { getQuoteSettings } from "@/lib/quotes/settings";
 export const metadata: Metadata = { title: "Quotation templates", robots: { index: false } };
 
 async function Templates() {
+  await connection(); // always the newest saved settings, never a copy made in advance
   const [me, all, { general }] = await Promise.all([requireOffice(), loadTemplates(true), getQuoteSettings()]);
   const order = KINDS.map((k) => k.id as string);
   const rows = [...all].sort((a, b) => Number(b.active) - Number(a.active) || order.indexOf(a.kind) - order.indexOf(b.kind) || Number(b.is_default) - Number(a.is_default));
@@ -23,7 +25,7 @@ async function Templates() {
           {t.is_default && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-brand-blue">Default</span>}{!t.active && <span className="text-xs">Archived</span>}<ChevronRight aria-hidden className="h-4 w-4 text-slate-300" /></Link></li>)}
         {rows.length === 0 && <li className="p-4 text-sm text-slate-600">No templates yet.</li>}
       </ul></Card>
-      <GeneralForm key={JSON.stringify(general)} value={general} canEdit={["owner", "admin"].includes(me.role)} />
+      <GeneralForm value={general} canEdit={["owner", "admin"].includes(me.role)} />
     </div>
   );
 }

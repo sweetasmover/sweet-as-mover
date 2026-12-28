@@ -5,17 +5,16 @@ import { requireOffice, type StaffSession } from "@/lib/admin/auth";
 import { todayNZ } from "@/lib/dates";
 import { sendEmail } from "@/lib/email";
 import { getSite } from "@/lib/getSite";
-import { phoneHref } from "@/lib/siteConfig";
 import { adminClient } from "@/lib/supabase/admin";
 import { QUOTABLE, liveStatus, optionName } from "@/lib/quotes/catalogue";
 import { quoteEmail, type OfferLink } from "@/lib/quotes/emails";
 import { checkMessage } from "@/lib/quotes/message";
 import { checkQuote, priceQuote } from "@/lib/quotes/price";
 import { inputSchema, type QuoteInput } from "@/lib/quotes/schema";
-import { buildOffer, loadBookingForQuote, loadOffer, loadOffers, newToken, quoteUrl, type OfferRow } from "@/lib/quotes/server";
+import { buildOffer, loadBookingForQuote, loadOffer, loadOffers, newToken, quoteUrl, smsFor, type OfferRow } from "@/lib/quotes/server";
 import { getQuoteSettings } from "@/lib/quotes/settings";
 
-export type QuoteResult = { error?: string; problems?: string[]; id?: string; updatedAt?: string; url?: string; message?: string; smsHref?: string; emailed?: boolean };
+export type QuoteResult = { error?: string; problems?: string[]; id?: string; option?: number; updatedAt?: string; url?: string; message?: string; smsHref?: string; emailed?: boolean };
 const uuid = z.string().uuid();
 const via = z.enum(["email", "sms", "link"]);
 class Stop extends Error {}
@@ -60,15 +59,10 @@ export async function saveQuote(a: { bookingId: string; id: string | null; updat
     const { data, error } = await sb.from("quote_offers").insert({ ...columns(p.data), booking_id: bookingId, option_no: option, template_id: templateId, created_by: me.userId, created_by_name: me.name }).select("id, updated_at").single();
     if (error) throw new Stop("Couldn't save the draft. Please try again.");
     await audit(bookingId, "quote_drafted", me, { offer: data.id, option });
-    revalidatePath(`/admin/bookings/${b.reference}`);
-    return { id: data.id, updatedAt: data.updated_at };
+    // Nothing is revalidated here: refreshing the page would restart the builder while it's in use.
+    return { id: data.id, option, updatedAt: data.updated_at };
   } catch (e) { return fail(e); }
 }
-
-const smsFor = (template: string, name: string, phone: string, url: string) => {
-  const text = template.replaceAll("{name}", name || "there").replaceAll("{link}", url);
-  return `${phoneHref(phone).replace("tel:", "sms:")}?&body=${encodeURIComponent(text)}`;
-};
 
 /**
  * Sends a draft, and any other drafts of the same booking chosen with it, so the customer can compare options.

@@ -42,7 +42,7 @@ export function customerOffer(i: QuoteInput, ctx: OfferContext): CustomerOffer {
     ].filter(Boolean) : [],
     allInclusive: q.allInclusive, depositCents: q.depositCents ?? 0, balanceCents: q.balanceCents,
     deposit: depositText(i, q, ctx.paymentInstructions), validUntil: ctx.validUntil, sentOn: ctx.sentOn, sender: ctx.staffName, signature: i.signature,
-    summary: [...vehicles, cap(crew), i.load === "shared" && !labour ? load : "", ...inc].filter(Boolean).join("\n"),
+    summary: [...vehicles, cap(crew), i.load === "shared" && !labour ? load : "", ...inc, ...extraLines(i, q).filter((x) => !/already taken off/.test(x))].filter(Boolean).join("\n"),
     requested: ctx.requested,
   };
 }

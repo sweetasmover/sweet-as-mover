@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, CalendarClock, ClipboardList, DollarSign, Eye, FileText, ListChecks, MapPin, Plus, Save, Trash2, Truck, Wallet } from "lucide-react";
 import { copyQuote, saveQuote } from "@/app/admin/(office)/bookings/[ref]/quote/actions";
 import { Card, btn, field } from "@/components/admin/ui";
@@ -25,11 +25,26 @@ type Props = {
 };
 const blank: ServiceCharge = { on: false, mode: "fixed", rateCents: null, hours: null, cents: null };
 
+/**
+ * Next.js keeps a page's state when you leave it and come back. For a new quote that has already been saved, that would
+ * put the next new quote on top of the last one, so the form starts again.
+ */
 export function QuoteBuilder(p: Props) {
+  const [run, setRun] = useState(0);
+  const saved = useRef(false), left = useRef(false);
+  useEffect(() => {
+    if (left.current && saved.current) { saved.current = false; setRun((n) => n + 1); }
+    left.current = false;
+    return () => { left.current = true; };
+  }, []);
+  return <Builder key={run} {...p} onCreated={() => { saved.current = true; }} />;
+}
+
+function Builder(p: Props & { onCreated: () => void }) {
   const router = useRouter();
   const [i, setI] = useState(p.start.input);
   const [templateId, setTemplateId] = useState(p.start.templateId);
-  const [saved, setSaved] = useState({ id: p.start.id, updatedAt: p.start.updatedAt, json: p.start.id ? JSON.stringify(p.start.input) : "" });
+  const [saved, setSaved] = useState({ id: p.start.id, updatedAt: p.start.updatedAt, json: p.start.id ? JSON.stringify(p.start.input) : "", option: p.start.option });
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
@@ -72,7 +87,8 @@ export function QuoteBuilder(p: Props) {
     const r = await saveQuote({ bookingId: p.booking.id, id: saved.id, updatedAt: saved.updatedAt, templateId, input: now });
     if (r.error || !r.id) { setError(r.error ?? "Couldn't save."); return null; }
     setError(null);
-    setSaved({ id: r.id, updatedAt: r.updatedAt ?? null, json: JSON.stringify(now) });
+    setSaved({ id: r.id, updatedAt: r.updatedAt ?? null, json: JSON.stringify(now), option: r.option ?? saved.option });
+    if (!saved.id) p.onCreated();
     if (!saved.id) window.history.replaceState(null, "", `/admin/bookings/${p.booking.reference}/quote/${r.id}`);
     return r.id;
   }
@@ -90,7 +106,7 @@ export function QuoteBuilder(p: Props) {
 
   if (preview && saved.id)
     return <SendPanel id={saved.id} reference={p.booking.reference} email={p.booking.customer.email} phone={p.booking.customer.phone} emailOn={p.emailOn} canSend={p.me.canSend} isTest={p.booking.is_test}
-      option={p.start.option} version={p.start.version} drafts={p.drafts.filter((d) => d.id !== saved.id)} warnings={warnings} onBack={() => setPreview(false)}
+      option={saved.id ? saved.option : p.start.option} version={p.start.version} drafts={p.drafts.filter((d) => d.id !== saved.id)} warnings={warnings} onBack={() => setPreview(false)}
       offer={customerOffer(i, { ...ctx, reference: p.booking.reference, customerName: p.booking.customer.full_name, requested: p.requested, validUntil: addDays(p.today, i.validDays), sentOn: p.today })} />;
 
   const chargeFields = (c: ServiceCharge, change: (patch: Partial<ServiceCharge>) => void, name: string) => (
@@ -267,7 +283,7 @@ export function QuoteBuilder(p: Props) {
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-        <Card title={`${optionName(p.start.option)}${p.start.version > 1 ? `, version ${p.start.version}` : ""}`} icon={DollarSign}>
+        <Card title={`${optionName(saved.id ? saved.option : p.start.option)}${p.start.version > 1 ? `, version ${p.start.version}` : ""}`} icon={DollarSign}>
           <dl className="space-y-1.5 text-sm">
             {q.lines.map((l, n) => <div key={n} className="flex justify-between gap-3"><dt className="text-slate-600">{l.label}</dt><dd className="shrink-0 font-semibold">{l.cents == null ? "–" : formatNZD(l.cents)}</dd></div>)}
             <div className="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2"><dt className="font-semibold">{hourly ? "Estimated total" : "Total"}</dt><dd className="text-2xl font-bold">{formatNZD(q.totalCents)}</dd></div>

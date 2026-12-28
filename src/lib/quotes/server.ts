@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { todayNZ } from "../dates";
 import { SITE_URL } from "../email";
+import { phoneHref } from "../siteConfig";
 import { adminClient } from "../supabase/admin";
 import { userClient } from "../supabase/server";
 import type { BookingForQuote, Fleet } from "./prefill";
@@ -77,3 +78,9 @@ export async function offerByToken(token: string): Promise<PublicOffer | null> {
   const inv = ((b?.booking_invoices ?? []) as { kind: string; status: string; online_url: string | null }[]).find((i) => i.status === "open" && i.kind !== "balance" && i.online_url);
   return { row: row as PublicOffer["row"], siblings: ((all ?? []) as PublicOffer["siblings"]).filter((o) => o.id !== row.id), bookingStatus: b?.status ?? "cancelled", isTest: !!b?.is_test, invoiceUrl: inv?.online_url ?? null };
 }
+
+/** A link that opens the phone's own message app with the text ready. The website itself never sends a text. */
+export const smsFor = (template: string, name: string, phone: string, url: string) => {
+  const text = template.replaceAll("{name}", name || "there").replaceAll("{link}", url);
+  return `${phoneHref(phone).replace("tel:", "sms:")}?&body=${encodeURIComponent(text)}`;
+};

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { BuilderPage } from "@/components/admin/quotes/BuilderPage";
 import { QuoteBadge } from "@/components/admin/quotes/QuotePanel";
+import { Delivered } from "@/components/admin/quotes/SendPanel";
 import { DeleteDraft, SentActions } from "@/components/admin/quotes/SentActions";
 import { Card, PageHeader, PageSkeleton } from "@/components/admin/ui";
 import { OfferDetails, OfferPrice } from "@/components/quotes/OfferView";
@@ -11,15 +12,15 @@ import { requireOffice } from "@/lib/admin/auth";
 import { formatNZDate, todayNZ } from "@/lib/dates";
 import { emailReady } from "@/lib/email";
 import { QUOTABLE, liveStatus, optionName } from "@/lib/quotes/catalogue";
-import { buildOffer, loadBookingForQuote, loadOffer, loadOffers } from "@/lib/quotes/server";
+import { buildOffer, loadBookingForQuote, loadOffer, loadOffers, quoteUrl, smsFor } from "@/lib/quotes/server";
 import { getQuoteSettings } from "@/lib/quotes/settings";
 
 export const metadata: Metadata = { title: "Quote", robots: { index: false } };
 const nzTime = (iso: string) => new Intl.DateTimeFormat("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
-async function Quote({ params }: { params: Promise<{ ref: string; id: string }> }) {
+async function Quote({ params, searchParams }: { params: Promise<{ ref: string; id: string }>; searchParams: Promise<{ sent?: string }> }) {
   await connection();
-  const [me, { ref, id }] = await Promise.all([requireOffice(), params]);
+  const [me, { ref, id }, { sent }] = await Promise.all([requireOffice(), params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [b, o] = await Promise.all([loadBookingForQuote({ reference: decodeURIComponent(ref) }), loadOffer(id)]);
   if (!b || !o || o.booking_id !== b.id) notFound();
@@ -42,6 +43,8 @@ async function Quote({ params }: { params: Promise<{ ref: string; id: string }> 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] [&>*]:min-w-0">
         <div className="space-y-4"><OfferPrice o={offer} /><OfferDetails o={offer} />{o.input.internalNote && <Card title="Internal note"><p className="whitespace-pre-wrap text-sm">{o.input.internalNote}</p></Card>}</div>
         <aside className="order-first space-y-4 lg:order-none">
+          {sent && ["email", "failed", "sms", "link"].includes(sent) && o.token && ["sent", "viewed"].includes(status) && <Card title="Quote sent">
+            <Delivered reference={b.reference} via={sent === "failed" ? "email" : sent} r={{ emailed: sent === "email", url: quoteUrl(o.token), message: `${offer.message}\n\nView and accept your quote: ${quoteUrl(o.token)}`, ...(sent === "sms" ? { smsHref: smsFor(general.smsText, o.input.customerFirstName, b.customer.phone, quoteUrl(o.token)) } : {}) }} /></Card>}
           <Card title="Actions"><SentActions id={o.id} reference={b.reference} open={["sent", "viewed"].includes(status)} quotable={QUOTABLE.includes(b.status)} emailOn={emailOn && !!b.customer.email} canSend={general.officeCanSend || ["owner", "admin"].includes(me.role)} hasDraft={all.some((x) => x.option_no === o.option_no && x.status === "draft")} /></Card>
           <Card title="History"><ol className="space-y-2 text-sm">{events.filter(([, at]) => at).map(([t, at]) => <li key={t}><p className="font-medium">{t}</p><p className="text-xs text-slate-500">{nzTime(at!)}</p></li>)}</ol>
             {o.response_note && <p className="mt-3 rounded-lg bg-slate-50 p-2 text-sm">&ldquo;{o.response_note}&rdquo;</p>}
@@ -51,6 +54,6 @@ async function Quote({ params }: { params: Promise<{ ref: string; id: string }> 
     </>
   );
 }
-export default function QuotePage({ params }: PageProps<"/admin/bookings/[ref]/quote/[id]">) {
-  return <Suspense fallback={<PageSkeleton />}><Quote params={params} /></Suspense>;
+export default function QuotePage({ params, searchParams }: PageProps<"/admin/bookings/[ref]/quote/[id]">) {
+  return <Suspense fallback={<PageSkeleton />}><Quote params={params} searchParams={searchParams as Promise<{ sent?: string }>} /></Suspense>;
 }

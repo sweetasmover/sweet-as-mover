@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Copy, Download, Link2, Mail, MessageSquare } from "lucide-react";
 import { sendQuote, type QuoteResult } from "@/app/admin/(office)/bookings/[ref]/quote/actions";
@@ -40,18 +41,18 @@ export function SendPanel(p: {
 }) {
   const [also, setAlso] = useState<string[]>([]);
   const [tab, setTab] = useState<"page" | "message">("page");
-  const [sent, setSent] = useState<{ r: QuoteResult; via: string } | null>(null);
+  const router = useRouter();
   const [err, setErr] = useState<QuoteResult | null>(null);
   const [busy, start] = useTransition();
   const send = (via: "email" | "sms" | "link") => {
     if (via === "email" && !window.confirm(`Email this quote to ${p.email}?`)) return;
-    start(async () => { const r = await sendQuote({ id: p.id, also, via }); if (r.error || r.problems) setErr(r); else { setErr(null); setSent({ r, via }); window.scrollTo({ top: 0 }); } });
+    start(async () => { const r = await sendQuote({ id: p.id, also, via }); if (r.error || r.problems) setErr(r); else { setErr(null); router.replace(`/admin/bookings/${p.reference}/quote/${p.id}?sent=${via === "email" && !r.emailed ? "failed" : via}`); } });
   };
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px] [&>*]:min-w-0">
       <aside className="space-y-4 lg:order-2 lg:sticky lg:top-6 lg:self-start">
-        <Card title={sent ? "Quote sent" : `Send ${optionName(p.option)}`} icon={Mail}>
-          {sent ? <Delivered r={sent.r} via={sent.via} reference={p.reference} /> : <div className="space-y-3">
+        <Card title={`Send ${optionName(p.option)}`} icon={Mail}>
+          <div className="space-y-3">
             <p className="text-2xl font-bold">{priceLabel(p.offer)}<span className="block text-sm font-normal text-slate-500">including GST</span></p>
             {p.drafts.length > 0 && <fieldset className="rounded-lg border border-slate-200 p-3"><legend className="px-1 text-sm font-semibold">Send with it, so the customer can choose</legend>
               {p.drafts.map((d) => <Tick key={d.id} label={`${optionName(d.option)}${d.title ? `, ${d.title}` : ""}: ${d.price}`} checked={also.includes(d.id)} onChange={(on) => setAlso(on ? [...also, d.id] : also.filter((x) => x !== d.id))} />)}</fieldset>}
@@ -66,7 +67,7 @@ export function SendPanel(p: {
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3"><CopyButton text={p.offer.message} label="Copy quote message" /><a href={`/admin/bookings/${p.reference}/quote/${p.id}/pdf`} className={btn.secondary}><Download aria-hidden className="h-4 w-4" />Draft PDF</a></div>
             {err && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700">{err.error}{err.problems && <ul className="list-disc pl-5">{err.problems.map((x) => <li key={x}>{x}</li>)}</ul>}</div>}
             <button type="button" onClick={p.onBack} className="w-full text-sm font-medium text-slate-500 hover:text-brand-blue">← Back to editing</button>
-          </div>}
+          </div>
         </Card>
       </aside>
       <div>
