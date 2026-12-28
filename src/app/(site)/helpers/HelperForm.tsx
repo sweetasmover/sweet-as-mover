@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
-import { helperEstimate } from "@/lib/pricing";
+import { helperEstimate, longDistance } from "@/lib/pricing";
+import { useCoverage } from "@/lib/useCoverage";
+import { todayNZ } from "@/lib/dates";
 import { formatNZD } from "@/lib/settings";
 import { usePricing } from "@/components/PricingProvider";
 import { usePersistentState } from "@/lib/usePersistentState";
@@ -16,7 +18,8 @@ import { submitRequest } from "@/app/actions/submitRequest";
 type State = { helpers: number; hours: number; packing: boolean; address: string; when: When; contact: Contact };
 const initial: State = { helpers: 2, hours: 2, packing: false, address: "", when: emptyWhen, contact: emptyContact };
 
-export function HelperForm() {
+export function HelperForm({ startsInstant }: { startsInstant: boolean }) {
+  const [priced, setPriced] = useState(true);
   const [s, setS] = usePersistentState<State>("sam-helpers-v1", initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export function HelperForm() {
     setFormError(null);
     try {
       const res = await submitRequest({ service: "helpers", helpers: s.helpers, hours: s.hours, packing: s.packing, address: s.address, when: s.when, contact: s.contact });
-      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setDone(res.reference); window.scrollTo({ top: 0 }); }
+      if (res.ok) { setSaved(res.saved); setIsTest(res.isTest); setEmailed(res.emailed); setPriced(res.priced); setDone(res.reference); window.scrollTo({ top: 0 }); }
       else setFormError(res.error);
     } catch {
       setFormError("Sorry, something went wrong. Please try again or call us.");
@@ -41,7 +44,11 @@ export function HelperForm() {
   }
   const pc = usePricing();
   const cfg = pc.helpers;
-  const est = helperEstimate({ helpers: s.helpers, hours: s.hours, packing: s.packing }, pc);
+  const cover = useCoverage("helpers", startsInstant, [s.address], { sameDay: s.when.mode === "asap" || ((s.when.mode ?? "specific") === "specific" && s.when.date !== "" && s.when.date === todayNZ()) });
+  const manual = cover.status === "manual";
+  const local = helperEstimate({ helpers: s.helpers, hours: s.hours, packing: s.packing }, pc);
+  const est = manual ? longDistance(local, "Price to be confirmed") : local;
+  const manualNote = cover.far ? "That's outside our usual area, so we'll work out the price and contact you." : "We price this by hand, so we'll work it out and contact you.";
   const set = <K extends keyof State>(k: K) => (v: State[K]) => setS({ ...s, [k]: v });
 
   function submit(e: React.FormEvent) {
@@ -63,7 +70,7 @@ export function HelperForm() {
       <Submitted saved={saved} isTest={isTest} emailedTo={emailed ? s.contact.email : undefined} reference={done} heading="Helper request received" onReset={() => { setS(initial); setDone(null); }}>
         <p>{s.helpers} helper{s.helpers === 1 ? "" : "s"} for about {s.hours} hours{s.packing ? ", including packing" : ""}.</p>
         <p>{describeWhen(s.when)}, preferred start {s.when.time}, {s.address}.</p>
-        <p className="text-xl font-black">Estimated total {formatNZD(est.totalCents)}</p>
+        <p className="text-xl font-black">{est.needsQuote || !priced ? "We'll confirm your price" : `Estimated total ${formatNZD(est.totalCents)}`}</p>
       </Submitted>
     );
 
@@ -95,8 +102,10 @@ export function HelperForm() {
         </Section>
 
         <div className="rounded-2xl border-2 border-neutral-200 p-5">
-          <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
-          <p className="text-sm text-neutral-600">Deposit, if needed: {formatNZD(est.depositCents)} ({pc.depositPercent}%). Final amount is based on the actual time worked.</p>
+          {est.needsQuote ? <p className="text-lg">{manualNote}</p> : <>
+            <p className="text-lg">Estimated total: <strong className="text-2xl font-black">{formatNZD(est.totalCents)}</strong></p>
+            <p className="text-sm text-neutral-600">Deposit, if needed: {formatNZD(est.depositCents)} ({pc.depositPercent}%). Final amount is based on the actual time worked.</p>
+          </>}
           {formError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{formError}</p>}
           <button type="submit" disabled={pending} className="mt-4 w-full rounded-full bg-brand-orange px-6 py-4 text-lg font-black text-brand-ink hover:bg-brand-yellow disabled:opacity-60">
             Request my helpers
@@ -105,7 +114,7 @@ export function HelperForm() {
       </div>
 
       <div id="price" className="lg:sticky lg:top-24 lg:self-start">
-        <PriceSummary title="Helper Hire estimate" estimate={est} ready
+        <PriceSummary title="Helper Hire estimate" estimate={est} ready quoteNote={manual ? manualNote : undefined}
           inclusions={["Helpers only, no truck", "Lifting, loading and unloading", "Charged on actual time worked"]} />
       </div>
       <MobilePriceBar estimate={est} ready targetId="price" />

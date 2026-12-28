@@ -14,7 +14,14 @@ export type BookingInvoice = {
 export type InvoiceFacts = {
   reference: string; service: string; details: Record<string, unknown>; phone: string; moveDate: string | null; startTime: string | null;
   stops: { kind: string; address: string }[]; totalCents: number | null; invoicedCents: number;
+  /** From a quotation the customer accepted: what it covers, whether it's by the hour, and the deposit agreed on it. */
+  agreed?: { includes: string; hourly: boolean; depositCents: number | null } | null;
 };
+/** The accepted quotation behind the booking's current price, if there is one. */
+export function agreedFrom(q: { inputs?: unknown; deposit_cents?: number | null } | undefined): InvoiceFacts["agreed"] {
+  const i = (q?.inputs ?? {}) as { quoteOffer?: string; includes?: string; hourly?: boolean };
+  return i.quoteOffer && i.includes ? { includes: i.includes, hourly: !!i.hourly, depositCents: q?.deposit_cents ?? null } : null;
+}
 
 export const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -30,7 +37,8 @@ export function dueDate(t: Pick<InvoiceTemplate, "kind" | "due_days">, today: st
 }
 
 /** Null when there is no price yet, or nothing is left to invoice. */
-export function amountFor(t: Pick<InvoiceTemplate, "kind" | "percent">, totalCents: number | null, invoicedCents: number): number | null {
+export function amountFor(t: Pick<InvoiceTemplate, "kind" | "percent">, totalCents: number | null, invoicedCents: number, agreedDeposit?: number | null): number | null {
+  if (t.kind === "deposit" && agreedDeposit) return agreedDeposit;
   if (totalCents == null) return null;
   const cents = t.kind === "deposit" ? Math.round((totalCents * t.percent) / 100) : totalCents - invoicedCents;
   return cents > 0 ? cents : null;
@@ -46,9 +54,11 @@ export function includesText(service: string, d: Record<string, unknown>): strin
 }
 const STOP = { pickup: "Collection address", dropoff: "Delivery address", job: "Job address" } as Record<string, string>;
 
-export function describe(t: Pick<InvoiceTemplate, "description" | "percent">, f: InvoiceFacts): string {
+export function describe(t: Pick<InvoiceTemplate, "description" | "percent"> & { kind?: InvoiceKind }, f: InvoiceFacts, amountCents?: number): string {
+  // The percent shown follows the amount, which may come from the accepted quotation or have been typed in.
+  const percent = t.kind === "deposit" && amountCents && f.totalCents ? Math.round((amountCents / f.totalCents) * 1000) / 10 : t.percent;
   const vars: Record<string, string> = {
-    percent: String(t.percent), service: serviceText(f.service), reference: f.reference, includes: includesText(f.service, f.details),
+    percent: String(percent), service: serviceText(f.service), reference: f.reference, includes: f.agreed?.includes ?? includesText(f.service, f.details),
     addresses: f.stops.map((s) => `${STOP[s.kind] ?? "Address"}:\n${s.address.trim()}`).join("\n\n"),
     phone: f.phone, date: f.moveDate ? formatNZDate(f.moveDate) : "To be confirmed", time: f.startTime || "time to be confirmed",
     total: f.totalCents != null ? formatNZD(f.totalCents) : "to be confirmed", invoiced: formatNZD(f.invoicedCents),

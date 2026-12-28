@@ -6,7 +6,7 @@ import { SITE_URL, sendEmail } from "@/lib/email";
 import { getSite } from "@/lib/getSite";
 import { scheduleCalendarSync } from "@/lib/google/calendar";
 import { XeroError, getXeroLink, hasXeroConfig, noteXeroError, xero } from "./client";
-import { describe, invoiceRef, type BookingInvoice, type InvoiceFacts, type InvoiceKind, type InvoiceTemplate } from "./invoice";
+import { agreedFrom, describe, invoiceRef, type BookingInvoice, type InvoiceFacts, type InvoiceKind, type InvoiceTemplate } from "./invoice";
 
 type Actor = { userId: string; name: string };
 type XInvoice = { InvoiceID: string; InvoiceNumber?: string; Reference?: string; Status: string; Total?: number; AmountDue?: number; AmountPaid?: number; AmountCredited?: number };
@@ -21,18 +21,18 @@ export const log = async (bookingId: string, event: string, data: Record<string,
 export type LoadedBooking = { id: string; reference: string; status: string; isTest: boolean; name: string; email: string; facts: InvoiceFacts; invoices: BookingInvoice[] };
 export async function loadBooking(id: string): Promise<LoadedBooking> {
   const { data: b } = await adminClient().from("bookings")
-    .select("id, reference, status, is_test, service, details, move_date, start_time, customers(full_name, email, phone), booking_stops(position, kind, address), quote_versions(version, total_cents), booking_invoices(*)")
+    .select("id, reference, status, is_test, service, details, move_date, start_time, customers(full_name, email, phone), booking_stops(position, kind, address), quote_versions(version, total_cents, deposit_cents, inputs), booking_invoices(*)")
     .eq("id", id).maybeSingle();
   if (!b) throw new XeroError("That booking wasn't found.");
   const customer = b.customers as unknown as { full_name: string; email: string; phone: string } | null;
   const invoices = (b.booking_invoices ?? []) as BookingInvoice[];
-  const quote = [...(b.quote_versions as { version: number; total_cents: number | null }[])].sort((x, y) => y.version - x.version)[0];
+  const quote = [...(b.quote_versions as { version: number; total_cents: number | null; deposit_cents: number | null; inputs: unknown }[])].sort((x, y) => y.version - x.version)[0];
   return {
     id: b.id, reference: b.reference, status: b.status, isTest: b.is_test, name: customer?.full_name ?? "", email: customer?.email ?? "", invoices,
     facts: {
       reference: b.reference, service: b.service, details: (b.details ?? {}) as Record<string, unknown>, phone: customer?.phone ?? "", moveDate: b.move_date, startTime: b.start_time,
       stops: [...(b.booking_stops as { position: number; kind: string; address: string }[])].sort((x, y) => x.position - y.position),
-      totalCents: quote?.total_cents ?? null, invoicedCents: invoices.filter(LIVE).reduce((n, i) => n + i.amount_cents, 0),
+      totalCents: quote?.total_cents ?? null, agreed: agreedFrom(quote), invoicedCents: invoices.filter(LIVE).reduce((n, i) => n + i.amount_cents, 0),
     },
   };
 }
@@ -84,7 +84,7 @@ export async function createInvoice(b: LoadedBooking, t: InvoiceTemplate, o: { k
       Invoices: [{
         Type: "ACCREC", Contact: { ContactID: await contactFor(b, row.id) }, Date: todayNZ(), DueDate: o.dueDate, LineAmountTypes: "Inclusive", Reference: reference,
         Url: `${SITE_URL}/admin/bookings/${encodeURIComponent(b.reference)}`, Status: b.isTest ? "DRAFT" : "AUTHORISED", ...(t.branding_theme_id ? { BrandingThemeID: t.branding_theme_id } : {}),
-        LineItems: [{ Description: describe(t, b.facts), Quantity: 1, UnitAmount: o.amountCents / 100, AccountCode: link?.sales_account_code }],
+        LineItems: [{ Description: describe({ ...t, kind: o.kind }, b.facts, o.amountCents), Quantity: 1, UnitAmount: o.amountCents / 100, AccountCode: link?.sales_account_code }],
       }],
     }, `${row.id}-invoice`)).Invoices[0];
     let url: string | null = null;

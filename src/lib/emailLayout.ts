@@ -6,7 +6,7 @@ export type BuiltEmail = { subject: string; text: string; html: string };
 export type Row = [label: string, value: string];
 
 export const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function routeRows(r: RequestInput): Row[] {
   return r.service === "helpers" ? [["Address", oneLine(r.address)]] : r.stops.map((s): Row => [s.kind === "pickup" ? "From" : "To", oneLine(s.address)]);

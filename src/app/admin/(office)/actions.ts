@@ -51,7 +51,7 @@ export async function approveQuote(formData: FormData) {
   const { error } = await sb.from("quote_versions").insert({
     booking_id: id, version: (last?.version ?? 0) + 1, kind: "fixed_approved",
     lines: [{ label: "Approved fixed price", cents: totalCents, note: reason || undefined }],
-    total_cents: totalCents, deposit_cents: deposit, inputs: last?.inputs ?? {}, price_settings_id: last?.price_settings_id ?? null,
+    total_cents: totalCents, deposit_cents: deposit, inputs: { ...(last?.inputs as object | null), quoteOffer: undefined, includes: undefined, hourly: undefined }, price_settings_id: last?.price_settings_id ?? null,
     approved_by: me.userId, expires_at: new Date(Date.now() + 14 * 864e5).toISOString(),
   });
   if (error) throw new Error("Could not save quote");

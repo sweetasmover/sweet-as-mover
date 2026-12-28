@@ -8,7 +8,7 @@ import { userClient } from "@/lib/supabase/server";
 import { formatNZD } from "@/lib/settings";
 import { START_TIMES, formatNZDate } from "@/lib/dates";
 import { ALL_STATUSES, statusLabels } from "@/lib/admin/labels";
-import { AlertTriangle, CheckCircle2, ClipboardList, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, FilePlus2, Mail, MapPin, MessageSquare, Phone, Receipt, Truck } from "lucide-react";
 import { Card, PageHeader, ServiceBadge, StatusBadge, TestBadge, btn, field } from "@/components/admin/ui";
 import { addNote, approveQuote, assignResources, releaseResources, setMoveDate, updateStatus } from "../../actions";
 import { after } from "next/server";
@@ -18,8 +18,11 @@ import { emailReady } from "@/lib/email";
 import { getSite } from "@/lib/getSite";
 import { tripType } from "@/lib/tripDistance";
 import { getXeroLink, hasXeroConfig } from "@/lib/xero/client";
-import { suggestFor, xeroUrl, type BookingInvoice, type InvoiceFacts, type InvoiceTemplate } from "@/lib/xero/invoice";
+import { agreedFrom, suggestFor, xeroUrl, type BookingInvoice, type InvoiceFacts, type InvoiceTemplate } from "@/lib/xero/invoice";
 import { checkPaymentsIfDue } from "@/lib/xero/invoices";
+import { QuotePanel } from "@/components/admin/quotes/QuotePanel";
+import { QUOTABLE, bookingQuoteStatus } from "@/lib/quotes/catalogue";
+import { loadOffers } from "@/lib/quotes/server";
 import { nzClock, parseRange, to24h } from "@/lib/admin/nzTime";
 
 export const metadata: Metadata = { title: "Booking", robots: { index: false } };
@@ -59,6 +62,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
   ]);
   if (!b) notFound();
   after(checkPaymentsIfDue);
+  const offers = await loadOffers(b.id);
   const stops = [...b.booking_stops].sort((x: { position: number }, y: { position: number }) => x.position - y.position);
   const quotes = [...b.quote_versions].sort((x: { version: number }, y: { version: number }) => y.version - x.version);
   const latest = quotes[0];
@@ -77,8 +81,9 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
   const live = invoices.filter((i) => i.status !== "void");
   const facts: InvoiceFacts = {
     reference: b.reference, service: b.service, details, phone: b.customers?.phone ?? "", moveDate: b.move_date, startTime: b.start_time,
-    stops: stops.map((s: { kind: string; address: string }) => ({ kind: s.kind, address: s.address })), totalCents: latest?.total_cents ?? null, invoicedCents: live.reduce((n, i) => n + i.amount_cents, 0),
+    stops: stops.map((s: { kind: string; address: string }) => ({ kind: s.kind, address: s.address })), totalCents: latest?.total_cents ?? null, agreed: agreedFrom(latest), invoicedCents: live.reduce((n, i) => n + i.amount_cents, 0),
   };
+  const quoteStatus = bookingQuoteStatus(offers, today);
   const toConfirm = ["request", "needs_review", "quoted", "held"].includes(b.status);
   const canInvoice = ["confirmed", "in_progress", "completed"].includes(b.status);
   let repeat = false;
@@ -89,7 +94,11 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
   }
   const templates = (templateRows ?? []) as InvoiceTemplate[];
   const hint = suggestFor({ service: b.service, interIsland: b.service !== "helpers" && tripType(facts.stops.map((s) => s.address)).interIsland, moveDate: b.move_date, totalCents: facts.totalCents, repeat }, today);
-  const suggestedId = (toConfirm ? templates.find((t) => t.use_for === hint.useFor) : templates.find((t) => t.kind === "balance"))?.id ?? "";
+  // A deposit the customer already agreed to on a quotation comes before the usual suggestion.
+  const agreed = facts.agreed, agreedPercent = agreed?.depositCents && facts.totalCents ? (agreed.depositCents / facts.totalCents) * 100 : 0;
+  if (toConfirm && agreed) Object.assign(hint, { why: agreed.depositCents ? "Accepted quotation" : "Accepted quotation, no deposit" });
+  const agreedTemplate = agreed?.depositCents ? templates.filter((t) => t.kind === "deposit").sort((p, q) => Math.abs(p.percent - agreedPercent) - Math.abs(q.percent - agreedPercent))[0] : undefined;
+  const suggestedId = toConfirm && agreed ? agreedTemplate?.id ?? "" : (toConfirm ? templates.find((t) => t.use_for === hint.useFor) : templates.find((t) => t.kind === "balance"))?.id ?? "";
   const formProps = {
     bookingId: b.id, name: b.customers?.full_name ?? "", email: b.customers?.email ?? "", facts, suggestedId, connected: hasXeroConfig() && !!xeroLink, emailOn, isTest: b.is_test,
     today, phone: site.phone, used: live.map((i) => i.kind as string),
@@ -114,7 +123,8 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         title={b.customers?.full_name ?? b.reference}
         subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{b.reference}</span><StatusBadge status={b.status} /><ServiceBadge service={b.service} />{b.is_test && <TestBadge />}<span className="text-slate-400">· received {nzTime(b.created_at)}</span></span>}
         actions={<>
-          {["request", "needs_review"].includes(b.status) && <a href={b.service === "fixed" ? "#approve" : "#confirm"} className={btn.accent}>{b.service === "fixed" ? "Approve price" : "Confirm booking"}</a>}
+          {QUOTABLE.includes(b.status) && <Link href={`/admin/bookings/${b.reference}/quote/new`} className={`${btn.accent} w-full sm:w-auto`}><FilePlus2 aria-hidden className="h-4 w-4" />Create Quote Offer</Link>}
+          {["request", "needs_review"].includes(b.status) && <a href={b.service === "fixed" ? "#approve" : "#confirm"} className={btn.primary}>{b.service === "fixed" ? "Approve price" : "Confirm booking"}</a>}
           {tel && <a href={`tel:${tel}`} className={btn.secondary}><Phone aria-hidden className="h-4 w-4" />Call</a>}
           {tel && <a href={`sms:${tel}`} className={btn.secondary}><MessageSquare aria-hidden className="h-4 w-4" />Text</a>}
           {b.customers?.email && <a href={`mailto:${b.customers.email}?subject=${encodeURIComponent(`Your Sweet as Mover booking ${b.reference}`)}`} className={btn.secondary}><Mail aria-hidden className="h-4 w-4" />Email</a>}
@@ -182,6 +192,8 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
             )}
           </Card>
 
+          <QuotePanel reference={b.reference} offers={offers} today={today} when={nzTime} open={QUOTABLE.includes(b.status)} />
+
           <Card title="Price history" icon={Receipt}>
             <ol className="space-y-3">
               {quotes.map((q: { id: string; version: number; kind: string; lines: Line[]; total_cents: number | null; deposit_cents: number | null; created_at: string }, i: number) => (
@@ -218,7 +230,9 @@ async function Detail({ params, searchParams }: { params: Promise<{ ref: string 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           {toConfirm && (
             <div id="confirm" className="scroll-mt-24"><Card title="Confirm booking" icon={CheckCircle2}>
-              {facts.totalCents == null && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">There&apos;s no price yet. Approve a price first so the customer sees it.</p>}
+              {facts.totalCents == null && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">There&apos;s no price yet. Create a quote offer or approve a price first so the customer sees it.</p>}
+              {quoteStatus === "accepted" && b.status === "quoted" && <p className="mb-3 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-900">The customer accepted your quotation. {agreed?.depositCents ? `It asks for a ${formatNZD(agreed.depositCents)} deposit.` : "No deposit was asked for."}</p>}
+              {["sent", "viewed", "draft"].includes(quoteStatus) && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">A quotation for this booking hasn&apos;t been accepted yet.</p>}
               <InvoiceForm key={`${b.status}-${facts.totalCents}-${facts.moveDate}-${live.length}`} mode="confirm" {...formProps} why={hint.why} templates={templates.filter((t) => t.kind !== "balance")} />
             </Card></div>
           )}

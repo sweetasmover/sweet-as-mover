@@ -1,7 +1,9 @@
 "use server";
 import { requestSchema } from "@/lib/booking/schema";
-import { fixedEstimate, helperEstimate, hourlyEstimate, longDistance } from "@/lib/pricing";
+import { fixedEstimate, helperEstimate, hourlyEstimate, longDistance, type Estimate } from "@/lib/pricing";
 import { tripType } from "@/lib/tripDistance";
+import { checkCoverage } from "@/lib/quotes/settings";
+import { TERMS_VERSION } from "@/lib/terms";
 import { catalog, customM3, totalVolume } from "@/lib/inventory";
 import { stopFlags } from "@/lib/booking/stops";
 import { getPricing } from "@/lib/getPricing";
@@ -15,10 +17,8 @@ import { getSite } from "@/lib/getSite";
 import type { RequestInput } from "@/lib/booking/schema";
 
 export type SubmitResult =
-  | { ok: true; reference: string; saved: boolean; isTest: boolean; emailed: boolean }
+  | { ok: true; reference: string; saved: boolean; isTest: boolean; emailed: boolean; priced: boolean }
   | { ok: false; error: string };
-
-const TERMS_VERSION = "2026-12";
 
 /** Saves a quote or booking request. Prices are recomputed here; browser totals are ignored. */
 export async function submitRequest(raw: unknown): Promise<SubmitResult> {
@@ -33,21 +33,31 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
   const sameDay = w.mode === "specific" && w.date === todayNZ();
   const dateReasons = [...(sameDay ? ["Same-day request"] : []), ...(w.mode === "asap" ? ["ASAP: customer wants the first available day"] : [])];
   const trip = tripType(r.service === "helpers" ? [] : r.stops.map((s) => s.address));
-  const tripReasons = trip.far ? [trip.interIsland ? "Inter-island move: work out the price" : "Long-distance move: work out the price"]
-    : trip.unknown ? ["Check the distance: an address has no town we recognise"] : [];
+  // Outside the instant quote rules the request is saved without a price, ready for the Quote Offer Builder.
+  const cover = await checkCoverage(r.service, r.service === "helpers" ? [r.address] : r.stops.map((s) => s.address), {
+    sameDay: sameDay || w.mode === "asap",
+    ...(r.service === "helpers" ? {} : { access: r.stops.some((s) => stopFlags(s).length > 0) }),
+    ...(r.service === "hourly" ? { highValue: !!r.highValue } : {}),
+    ...(r.service === "fixed" ? {
+      volumeM3: totalVolume(r.qty, r.custom), heavy: catalog.some((c) => c.heavy && (r.qty[c.id] ?? 0) > 0), unknownItems: r.custom.some((c) => customM3(c) == null),
+    } : {}),
+  });
+  const manual = !cover.instant;
+  const noPrice = <T extends Estimate>(est: T) => longDistance(est, cover.far ? "Long-distance move" : "Price to be confirmed");
+  const tripReasons = [...cover.reasons, ...(cover.instant && trip.unknown ? ["Check the distance: an address has no town we recognise"] : [])];
   let payload: Record<string, unknown>;
 
   if (r.service === "helpers") {
-    const est = helperEstimate(r, pc);
+    const est = manual ? noPrice(helperEstimate(r, pc)) : helperEstimate(r, pc);
     payload = {
-      refPrefix: "H", service: "helpers", status: "request",
+      refPrefix: "H", service: "helpers", status: est.needsQuote ? "needs_review" : "request",
       details: { helpers: r.helpers, hours: r.hours, packing: r.packing },
       stops: [{ kind: "job", address: r.address, flags: [] }],
-      quote: { kind: "helpers_estimate", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents, validDays: 14 },
-      reviewReasons: dateReasons,
+      quote: { kind: est.needsQuote ? "quote_needed" : "helpers_estimate", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents, validDays: 14 },
+      reviewReasons: [...tripReasons, ...dateReasons],
     };
   } else if (r.service === "hourly") {
-    const est = trip.far ? longDistance(hourlyEstimate(r, pc)) : hourlyEstimate(r, pc);
+    const est = manual ? noPrice(hourlyEstimate(r, pc)) : hourlyEstimate(r, pc);
     payload = {
       refPrefix: "R", service: "hourly", status: est.needsQuote || sameDay || w.mode === "asap" ? "needs_review" : "request",
       details: { tier: r.tier, movers: r.movers, bedrooms: r.bedrooms, hours: r.hours, packing: r.packing, packers: r.packers, packingHours: r.packingHours, supplies: r.supplies },
@@ -57,7 +67,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
         kind: est.needsQuote ? "quote_needed" : "hourly_estimate", lines: est.lines, totalCents: est.totalCents,
         depositCents: est.depositCents, accepted: true, termsVersion: TERMS_VERSION, validDays: 14,
       },
-      reviewReasons: [...tripReasons, ...(est.needsQuote && !trip.far ? ["Unpriced options selected"] : []), ...dateReasons, ...(r.highValue ? ["High-value items"] : [])],
+      reviewReasons: [...tripReasons, ...(est.needsQuote && !manual ? ["Unpriced options selected"] : []), ...dateReasons, ...(r.highValue ? ["High-value items"] : [])],
     };
   } else {
     const volume = totalVolume(r.qty, r.custom);
@@ -67,17 +77,17 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
     const itemCount = Object.values(r.qty).reduce((a, b) => a + b, 0) + r.custom.length;
     if (itemCount === 0) return { ok: false, error: "Please add at least one item." };
     const local = fixedEstimate({ volumeM3: volume, stops: r.stops.length, accessFlags, heavyItems, customUnknown }, pc);
-    const est = trip.far ? longDistance(local) : local;
+    const est = manual ? noPrice(local) : local;
     payload = {
       refPrefix: "Q", service: "fixed", status: "needs_review", volumeM3: volume,
-      details: trip.far ? {} : { hoursEstimate: est.hours, breakdown: est.breakdown },
+      details: manual ? {} : { hoursEstimate: est.hours, breakdown: est.breakdown },
       stops: r.stops.map((s) => ({ ...s, flags: stopFlags(s) })),
       items: [
         ...catalog.filter((c) => (r.qty[c.id] ?? 0) > 0).map((c) => ({ catalogId: c.id, name: c.name, quantity: r.qty[c.id], m3Each: c.m3 })),
         ...r.custom.map((c) => ({ name: c.name || "Custom item", quantity: c.qty, m3Each: customM3(c) ?? "", dimensions: [c.lengthCm, c.widthCm, c.heightCm].join("×") })),
       ],
       quote: {
-        kind: trip.far ? "quote_needed" : "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
+        kind: manual ? "quote_needed" : "fixed_provisional", lines: est.lines, totalCents: est.totalCents, depositCents: est.depositCents,
         accepted: true, termsVersion: TERMS_VERSION, validDays: pc.fixed.quoteValidDays,
       },
       reviewReasons: [
@@ -100,9 +110,11 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
     priceSettingsId: pc.versionId,
   };
 
+  const priced = (payload.quote as { totalCents: number | null }).totalCents != null;
+
   if (!hasServiceKey()) {
     // Database not connected yet: nothing is saved.
-    return { ok: true, reference: `SAM-${String(payload.refPrefix)}-PREVIEW`, saved: false, isTest: true, emailed: false };
+    return { ok: true, reference: `SAM-${String(payload.refPrefix)}-PREVIEW`, saved: false, isTest: true, emailed: false, priced };
   }
   try {
     const { data, error } = await adminClient().rpc("create_booking_request", { p: full });
@@ -117,7 +129,7 @@ export async function submitRequest(raw: unknown): Promise<SubmitResult> {
       emailOffice(bookingId, r, { ...facts, isTest, reviewReasons: payload.reviewReasons as string[] }),
       isTest ? false : emailCustomer(bookingId, r, { ...facts, priceNote: pc.gstNote }),
     ]);
-    return { ok: true, reference, saved: true, isTest, emailed };
+    return { ok: true, reference, saved: true, isTest, emailed, priced };
   } catch (e) {
     console.error("create_booking_request failed", (e as Error)?.message);
     return { ok: false, error: "Sorry, we couldn't save your request. Please try again or call us." };

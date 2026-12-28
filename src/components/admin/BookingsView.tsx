@@ -3,6 +3,7 @@ import { ArrowRight, Inbox, MapPin, Search } from "lucide-react";
 import { formatNZD } from "@/lib/settings";
 import { ago, firstStop, lastStop, latestQuote, relativeDay, type OvBooking } from "@/lib/admin/overview";
 import { TABS } from "@/lib/admin/bookingTabs";
+import { QuoteBadge } from "./quotes/QuotePanel";
 import { Card, EmptyState, Initials, PageHeader, ServiceBadge, StatusBadge, TestBadge, btn, field, shortAddress } from "./ui";
 
 export type ListBooking = OvBooking & { customers: { full_name: string; phone: string | null; email?: string | null } | null };
@@ -14,8 +15,8 @@ function Route({ b }: { b: ListBooking }) {
 }
 const price = (b: ListBooking) => { const q = latestQuote(b); return q?.total_cents != null ? formatNZD(q.total_cents) : "Quote needed"; };
 
-export function BookingsView({ rows, counts, tab, q, service, today, now = new Date() }: {
-  rows: ListBooking[]; counts: Record<string, number>; tab: string; q: string; service: string; today: string; now?: Date;
+export function BookingsView({ rows, counts, tab, q, service, today, quotes = {}, now = new Date() }: {
+  rows: ListBooking[]; counts: Record<string, number>; tab: string; q: string; service: string; today: string; quotes?: Record<string, string>; now?: Date;
 }) {
   const qs = (t: string) => { const p = new URLSearchParams(); if (t !== "all") p.set("tab", t); if (q) p.set("q", q); if (service) p.set("service", service); const s = p.toString(); return `/admin/bookings${s ? `?${s}` : ""}`; };
   return (
@@ -64,7 +65,7 @@ export function BookingsView({ rows, counts, tab, q, service, today, now = new D
                       </div>
                       <p className="truncate text-sm text-slate-600"><Route b={b} /></p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <StatusBadge status={b.status} /><ServiceBadge service={b.service} />
+                        <StatusBadge status={b.status} />{quotes[b.id] && <QuoteBadge status={quotes[b.id]} full />}<ServiceBadge service={b.service} />
                         <span className="text-xs text-slate-500">{relativeDay(b.move_date, today)}</span>{b.is_test && <TestBadge />}
                       </div>
                     </div>
@@ -94,7 +95,7 @@ export function BookingsView({ rows, counts, tab, q, service, today, now = new D
                         <td className="px-3 py-3"><p className="font-medium text-slate-900">{relativeDay(b.move_date, today)}{b.start_time ? `, ${b.start_time}` : ""}</p><p className="text-xs text-slate-500"><Route b={b} /></p></td>
                         <td className="px-3 py-3"><ServiceBadge service={b.service} /></td>
                         <td className="px-3 py-3 font-semibold text-slate-900">{price(b)}{lq?.kind === "fixed_provisional" && <span className="block text-xs font-normal text-amber-700">Provisional</span>}</td>
-                        <td className="px-3 py-3"><StatusBadge status={b.status} /></td>
+                        <td className="px-3 py-3"><StatusBadge status={b.status} />{quotes[b.id] && <span className="mt-1 block"><QuoteBadge status={quotes[b.id]} full /></span>}</td>
                         <td className="px-3 py-3 text-slate-500">{ago(b.created_at, now)}</td>
                         <td className="pr-4"><ArrowRight aria-hidden className="h-4 w-4 text-slate-300 group-hover:text-brand-blue" /></td>
                       </tr>
